@@ -591,8 +591,8 @@ export default function NewProductPage() {
   }, [form, images, hasVariants, optionGroups, combinations]);
 
   const sections = [
-    { id: "info-produk", label: "Informasi Produk" },
     { id: "gambar", label: "Gambar" },
+    { id: "info-produk", label: "Informasi Produk" },
     { id: "spesifikasi", label: "Spesifikasi" },
     { id: "deskripsi", label: "Deskripsi" },
     { id: "penjualan", label: "Penjualan" },
@@ -632,7 +632,16 @@ export default function NewProductPage() {
 
       <form id="product-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-4">
-          <motion.div id="info-produk" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+          <motion.div id="gambar" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+            <Card>
+              <CardHeader><CardTitle className="text-lg">Gambar Produk</CardTitle></CardHeader>
+              <CardContent>
+                <ImageUploader value={images} onChange={setImages} disabled={saving} folder="products" />
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          <motion.div id="info-produk" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 }}>
             <Card>
               <CardHeader><CardTitle className="text-lg">Informasi Produk</CardTitle></CardHeader>
               <CardContent className="space-y-5">
@@ -651,15 +660,6 @@ export default function NewProductPage() {
                 <ClientErrorBoundary>
                   <OdooCategorySelect label="Kategori *" value={form.category || null} onChange={(v) => updateField("category", v ?? "")} required />
                 </ClientErrorBoundary>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <motion.div id="gambar" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 }}>
-            <Card>
-              <CardHeader><CardTitle className="text-lg">Gambar Produk</CardTitle></CardHeader>
-              <CardContent>
-                <ImageUploader value={images} onChange={setImages} disabled={saving} folder="products" />
               </CardContent>
             </Card>
           </motion.div>
@@ -877,11 +877,13 @@ export default function NewProductPage() {
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
-          <Card className="overflow-hidden">
-            <CardHeader><CardTitle className="text-lg">Payload Produk</CardTitle></CardHeader>
-            <CardContent>
-              <p className="mb-2 text-xs text-on-surface-variant">Preview data real-time (payload kirim/simpan).</p>
-              <pre className="max-h-[75vh] overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 text-[11px] leading-relaxed text-on-surface whitespace-pre-wrap break-all">{JSON.stringify(previewPayload, null, 2)}</pre>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Payload Produk</CardTitle>
+              <p className="text-xs text-on-surface-variant">Data real-time (payload simpan), auto-update.</p>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <pre className="max-h-[55vh] overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 font-mono text-[11px] leading-5 text-on-surface whitespace-pre">{JSON.stringify(previewPayload, null, 2)}</pre>
             </CardContent>
           </Card>
         </aside>

@@ -388,6 +388,15 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           <div className="space-y-6 lg:col-span-2">
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
               <Card>
+                <CardHeader><CardTitle className="text-lg">Gambar Produk</CardTitle></CardHeader>
+                <CardContent>
+                  <ImageUploader value={images} onChange={setImages} disabled={saving} folder="products" />
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
+              <Card>
                 <CardHeader><CardTitle className="text-lg">Informasi Produk</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   <Input label="Nama Produk" value={form.name} onChange={(e) => updateField("name", e.target.value)} required />
@@ -406,15 +415,6 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
                     <label className="mb-1.5 block text-sm font-medium">Deskripsi Lengkap</label>
                     <MarkdownEditor value={form.description} onChange={(v) => updateField("description", v)} placeholder="Detail, keunggulan, isi paket…" height="min-h-[200px]" />
                   </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
-              <Card>
-                <CardHeader><CardTitle className="text-lg">Gambar Produk</CardTitle></CardHeader>
-                <CardContent>
-                  <ImageUploader value={images} onChange={setImages} disabled={saving} folder="products" />
                 </CardContent>
               </Card>
             </motion.div>
@@ -545,11 +545,13 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-            <Card className="overflow-hidden">
-              <CardHeader><CardTitle className="text-lg">Payload Produk</CardTitle></CardHeader>
-              <CardContent>
-                <p className="mb-2 text-xs text-on-surface-variant">Preview data real-time (payload kirim/simpan).</p>
-                <pre className="max-h-[75vh] overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 text-[11px] leading-relaxed text-on-surface whitespace-pre-wrap break-all">{JSON.stringify(previewPayload, null, 2)}</pre>
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Payload Produk</CardTitle>
+                <p className="text-xs text-on-surface-variant">Data real-time (payload simpan), auto-update.</p>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <pre className="max-h-[55vh] overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 font-mono text-[11px] leading-5 text-on-surface whitespace-pre">{JSON.stringify(previewPayload, null, 2)}</pre>
               </CardContent>
             </Card>
           </aside>
