@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, use } from "react";
+import { useState, useEffect, useCallback, use, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Icon } from "@/components/ui/icon";
@@ -318,6 +318,34 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     }
   };
 
+  const previewPayload = useMemo(() => {
+    const basePrice = Number(form.basePrice);
+    const weightGram = Number(form.weight);
+    const stock = Number(form.stock);
+    const lengthCm = Number(form.length);
+    const widthCm = Number(form.width);
+    const heightCm = Number(form.height);
+    return {
+      name: form.name.trim(),
+      slug: form.slug.trim() || slugify(form.name),
+      categoryId: form.category || null,
+      description: form.description.trim() || null,
+      shortDesc: form.shortDescription.trim() || null,
+      basePrice: Number.isFinite(basePrice) ? basePrice : 0,
+      discountPrice: Number(form.discountPrice) > 0 ? Number(form.discountPrice) : null,
+      sku: form.sku.trim(),
+      weightGram: Number.isFinite(weightGram) ? Math.trunc(weightGram) : null,
+      lengthCm: Number.isFinite(lengthCm) ? Math.trunc(lengthCm) : null,
+      widthCm: Number.isFinite(widthCm) ? Math.trunc(widthCm) : null,
+      heightCm: Number.isFinite(heightCm) ? Math.trunc(heightCm) : null,
+      stock: Number.isFinite(stock) ? Math.trunc(stock) : 0,
+      isFeatured: form.featured,
+      tags: form.tags,
+      images: images.map((url, index) => ({ url, sortOrder: index, isPrimary: index === 0 })),
+      variants: serializeVariants(variants),
+    };
+  }, [form, images, variants]);
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -517,69 +545,11 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           </div>
 
           <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
-            <Card>
-              <CardHeader><CardTitle className="text-lg">Preview Produk</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low">
-                  {images[0] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={images[0]} alt="Preview produk" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 text-on-surface-variant">
-                      <Icon name="image" size={32} />
-                      <span className="text-xs">Belum ada foto</span>
-                    </div>
-                  )}
-                </div>
-                {images.length > 1 && (
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {images.slice(1, 5).map((url, i) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img key={i} src={url} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/60 object-cover" />
-                    ))}
-                  </div>
-                )}
-                <div>
-                  {form.featured && <span className="mb-2 inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Unggulan</span>}
-                  <p className="line-clamp-2 text-base font-semibold text-on-surface">{form.name || "Nama produk"}</p>
-                  <div className="mt-1 flex flex-wrap items-baseline gap-2">
-                    {form.discountPrice && Number(form.discountPrice) > 0 ? (
-                      <>
-                        <span className="text-lg font-bold text-primary">{formatPrice(Number(form.discountPrice))}</span>
-                        <span className="text-sm text-on-surface-variant line-through">{formatPrice(Number(form.basePrice) || 0)}</span>
-                      </>
-                    ) : (
-                      <span className="text-lg font-bold text-primary">{formatPrice(Number(form.basePrice) || 0)}</span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-on-surface-variant">SKU: {form.sku || "-"} · Stok: {form.stock || "0"}</p>
-                  {variants.length > 0 && <p className="mt-1 text-xs text-on-surface-variant">{variants.length} varian</p>}
-                </div>
-                {form.shortDescription && (
-                  <div className="rounded-lg bg-surface-container-low p-3 text-sm text-on-surface-variant whitespace-pre-line">
-                    {form.shortDescription}
-                  </div>
-                )}
-                {form.description && (
-                  <div>
-                    <p className="mb-1 text-xs font-medium text-on-surface">Deskripsi</p>
-                    <div className="max-h-48 overflow-y-auto rounded-lg border border-outline-variant/40 p-3 text-sm text-on-surface-variant whitespace-pre-line">
-                      {form.description}
-                    </div>
-                  </div>
-                )}
-                <div className="grid grid-cols-2 gap-2 text-xs text-on-surface-variant">
-                  <div className="rounded-lg bg-surface-container-low p-2"><span className="block text-on-surface-variant/70">Berat</span><span className="font-medium text-on-surface">{form.weight ? `${form.weight} g` : "-"}</span></div>
-                  <div className="rounded-lg bg-surface-container-low p-2"><span className="block text-on-surface-variant/70">Dimensi</span><span className="font-medium text-on-surface">{form.length || form.width || form.height ? `${form.length||"-"}×${form.width||"-"}×${form.height||"-"} cm` : "-"}</span></div>
-                </div>
-                {form.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {form.tags.map((tag) => (
-                      <span key={tag} className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs text-on-surface-variant">{tag}</span>
-                    ))}
-                  </div>
-                )}
-                <p className="text-[11px] text-on-surface-variant/70">Preview isi form (tampilan setelah disimpan).</p>
+            <Card className="overflow-hidden">
+              <CardHeader><CardTitle className="text-lg">Payload Produk</CardTitle></CardHeader>
+              <CardContent>
+                <p className="mb-2 text-xs text-on-surface-variant">Preview data real-time (payload kirim/simpan).</p>
+                <pre className="max-h-[75vh] overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 text-[11px] leading-relaxed text-on-surface whitespace-pre-wrap break-all">{JSON.stringify(previewPayload, null, 2)}</pre>
               </CardContent>
             </Card>
           </aside>
