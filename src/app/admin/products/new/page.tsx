@@ -612,11 +612,14 @@ export default function NewProductPage() {
     const ids = Object.keys(sectionToPreview);
     const els = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
     if (els.length === 0) return;
+    let lastKey: string | null = null;
     const obs = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
         if (!visible) return;
         const key = sectionToPreview[visible.target.id];
+        if (!key || key === lastKey) return;
+        lastKey = key;
         const container = previewScrollRef.current;
         const target = key ? previewRefs[key].current : null;
         if (container && target) {
@@ -916,13 +919,13 @@ export default function NewProductPage() {
           {error && <p aria-live="assertive" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive xl:hidden">{error}</p>}
         </div>
 
-        <aside className="min-w-0 space-y-4 xl:sticky xl:top-20 xl:self-start">
+        <aside className="min-w-0 space-y-4 xl:sticky xl:top-1/2 xl:-translate-y-1/2 xl:self-start">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Preview Produk</CardTitle>
               <p className="text-xs text-on-surface-variant">Tampilan real-time, ikut section aktif.</p>
             </CardHeader>
-            <CardContent ref={previewScrollRef} className="max-h-[calc(100vh-13rem)] space-y-4 overflow-y-auto scroll-smooth pt-0">
+            <CardContent ref={previewScrollRef} className="max-h-[70vh] space-y-4 overflow-y-auto scroll-smooth pt-0">
               <div ref={previewRefs.gambar}>
                 <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low">
                   {images[0] ? (

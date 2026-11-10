@@ -339,11 +339,14 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
     };
     const ids = ["gambar", "info-produk", "spesifikasi", "penjualan", "pengiriman", "lainnya", "deskripsi"];
     const els = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    let lastKey: string | null = null;
     const obs = new IntersectionObserver(
       (entries) => {
         const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
         if (!visible) return;
         const key = sectionToPreview[visible.target.id] || "info";
+        if (!key || key === lastKey) return;
+        lastKey = key;
         const container = previewScrollRef.current;
         const target = key ? previewRefs[key].current : null;
         if (container && target) {
@@ -589,7 +592,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
                 <CardTitle className="text-base">Preview Produk</CardTitle>
                 <p className="text-xs text-on-surface-variant">Tampilan real-time, ikut section aktif.</p>
               </CardHeader>
-              <CardContent ref={previewScrollRef} className="max-h-[calc(100vh-13rem)] space-y-4 overflow-y-auto scroll-smooth pt-0">
+              <CardContent ref={previewScrollRef} className="max-h-[70vh] space-y-4 overflow-y-auto scroll-smooth pt-0">
                 <div ref={previewRefs.gambar}>
                   <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low">
                     {images[0] ? (
