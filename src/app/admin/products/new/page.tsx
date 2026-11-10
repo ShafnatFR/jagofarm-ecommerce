@@ -919,7 +919,7 @@ export default function NewProductPage() {
           {error && <p aria-live="assertive" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive xl:hidden">{error}</p>}
         </div>
 
-        <aside className="min-w-0 space-y-4 xl:sticky xl:top-1/2 xl:-translate-y-1/2 xl:self-start">
+        <aside className="min-w-0 space-y-4 xl:sticky xl:top-20 xl:self-start">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Preview Produk</CardTitle>
