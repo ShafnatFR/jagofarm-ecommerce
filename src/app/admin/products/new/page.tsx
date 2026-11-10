@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Icon } from "@/components/ui/icon";
@@ -590,6 +590,46 @@ export default function NewProductPage() {
     return payload;
   }, [form, images, hasVariants, optionGroups, combinations]);
 
+  const previewScrollRef = useRef<HTMLDivElement>(null);
+  const previewRefs = {
+    gambar: useRef<HTMLDivElement>(null),
+    info: useRef<HTMLDivElement>(null),
+    penjualan: useRef<HTMLDivElement>(null),
+    spesifikasi: useRef<HTMLDivElement>(null),
+    lainnya: useRef<HTMLDivElement>(null),
+  };
+
+  useEffect(() => {
+    const sectionToPreview: Record<string, keyof typeof previewRefs> = {
+      gambar: "gambar",
+      "info-produk": "info",
+      deskripsi: "info",
+      penjualan: "penjualan",
+      spesifikasi: "spesifikasi",
+      pengiriman: "spesifikasi",
+      lainnya: "lainnya",
+    };
+    const ids = Object.keys(sectionToPreview);
+    const els = ids.map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    if (els.length === 0) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        const key = sectionToPreview[visible.target.id];
+        const container = previewScrollRef.current;
+        const target = key ? previewRefs[key].current : null;
+        if (container && target) {
+          const top = target.offsetTop - container.offsetTop - 8;
+          container.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        }
+      },
+      { root: null, rootMargin: "-20% 0px -55% 0px", threshold: [0.1, 0.25, 0.5, 0.75, 1] }
+    );
+    els.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+
   const sections = [
     { id: "gambar", label: "Gambar" },
     { id: "info-produk", label: "Informasi Produk" },
@@ -880,53 +920,61 @@ export default function NewProductPage() {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Preview Produk</CardTitle>
-              <p className="text-xs text-on-surface-variant">Tampilan real-time seperti detail produk.</p>
+              <p className="text-xs text-on-surface-variant">Tampilan real-time, ikut section aktif.</p>
             </CardHeader>
-            <CardContent className="space-y-4 pt-0">
-              <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low">
-                {images[0] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={images[0]} alt="Preview produk" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-on-surface-variant">
-                    <Icon name="image" size={32} />
-                    <span className="text-xs">Belum ada foto</span>
+            <CardContent ref={previewScrollRef} className="max-h-[calc(100vh-13rem)] space-y-4 overflow-y-auto scroll-smooth pt-0">
+              <div ref={previewRefs.gambar}>
+                <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low">
+                  {images[0] ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={images[0]} alt="Preview produk" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center gap-2 text-on-surface-variant">
+                      <Icon name="image" size={32} />
+                      <span className="text-xs">Belum ada foto</span>
+                    </div>
+                  )}
+                </div>
+                {images.length > 1 && (
+                  <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                    {images.slice(1, 5).map((url, i) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={i} src={url} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/60 object-cover" />
+                    ))}
+                    {images.length > 5 && <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-outline-variant/60 bg-surface-container-low text-xs text-on-surface-variant">+{images.length - 5}</span>}
                   </div>
                 )}
               </div>
-              {images.length > 1 && (
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {images.slice(1, 5).map((url, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img key={i} src={url} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/60 object-cover" />
-                  ))}
-                  {images.length > 5 && <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-outline-variant/60 bg-surface-container-low text-xs text-on-surface-variant">+{images.length - 5}</span>}
+              <div ref={previewRefs.info} className="space-y-3">
+                <div ref={previewRefs.penjualan}>
+                  {form.featured && <span className="mb-2 inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Unggulan</span>}
+                  <p className="text-base font-semibold leading-snug text-on-surface">{form.name || "Nama produk"}</p>
+                  <p className="mt-1 text-lg font-bold text-primary">{pricePreview || "Rp0"}</p>
+                  <p className="mt-1 text-xs text-on-surface-variant">SKU: {form.sku || "-"} · Stok: {hasVariants ? `${combinations.length} varian` : (form.stock || "-")}</p>
                 </div>
-              )}
-              <div>
-                {form.featured && <span className="mb-2 inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Unggulan</span>}
-                <p className="text-base font-semibold leading-snug text-on-surface">{form.name || "Nama produk"}</p>
-                <p className="mt-1 text-lg font-bold text-primary">{pricePreview || "Rp0"}</p>
-                <p className="mt-1 text-xs text-on-surface-variant">SKU: {form.sku || "-"} · Stok: {hasVariants ? `${combinations.length} varian` : (form.stock || "-")}</p>
+                {form.shortDescription ? (
+                  <p className="rounded-lg bg-surface-container-low p-3 text-sm text-on-surface-variant whitespace-pre-line">{form.shortDescription}</p>
+                ) : null}
+                {form.description ? (
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-on-surface">Deskripsi</p>
+                    <div className="max-h-48 overflow-y-auto rounded-lg border border-outline-variant/40 p-3 text-sm leading-relaxed text-on-surface-variant whitespace-pre-line">{form.description}</div>
+                  </div>
+                ) : null}
               </div>
-              {form.shortDescription ? (
-                <p className="rounded-lg bg-surface-container-low p-3 text-sm text-on-surface-variant whitespace-pre-line">{form.shortDescription}</p>
-              ) : null}
-              {form.description ? (
-                <div>
-                  <p className="mb-1 text-xs font-medium text-on-surface">Deskripsi</p>
-                  <div className="max-h-48 overflow-y-auto rounded-lg border border-outline-variant/40 p-3 text-sm leading-relaxed text-on-surface-variant whitespace-pre-line">{form.description}</div>
-                </div>
-              ) : null}
-              <div className="grid grid-cols-2 gap-2 text-xs">
+              <div ref={previewRefs.spesifikasi} className="grid grid-cols-2 gap-2 text-xs">
                 <div className="rounded-lg bg-surface-container-low p-2"><span className="block text-on-surface-variant/70">Berat</span><span className="font-medium text-on-surface">{form.weight ? `${form.weight} g` : "-"}</span></div>
                 <div className="rounded-lg bg-surface-container-low p-2"><span className="block text-on-surface-variant/70">Dimensi</span><span className="font-medium text-on-surface">{form.length || form.width || form.height ? `${form.length||"-"}×${form.width||"-"}×${form.height||"-"} cm` : "-"}</span></div>
               </div>
-              {form.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {form.tags.map(tag => <span key={tag} className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs text-on-surface-variant">{tag}</span>)}
-                </div>
-              )}
+              <div ref={previewRefs.lainnya}>
+                {form.tags.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {form.tags.map(tag => <span key={tag} className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs text-on-surface-variant">{tag}</span>)}
+                  </div>
+                ) : (
+                  <p className="text-xs text-on-surface-variant/60">Belum ada tag/pengaturan tambahan.</p>
+                )}
+              </div>
             </CardContent>
           </Card>
         </aside>
