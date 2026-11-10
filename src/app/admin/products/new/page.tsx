@@ -920,12 +920,13 @@ export default function NewProductPage() {
         </div>
 
         <aside className="min-w-0 space-y-4 xl:sticky xl:top-20 xl:self-start">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Preview Produk</CardTitle>
-              <p className="text-xs text-on-surface-variant">Tampilan real-time, ikut section aktif.</p>
-            </CardHeader>
-            <CardContent ref={previewScrollRef} className="max-h-[70vh] space-y-4 overflow-y-auto scroll-smooth pt-0">
+          <Card className="overflow-hidden">
+            <CardContent ref={previewScrollRef} className="max-h-[70vh] overflow-y-auto scroll-smooth p-0">
+              <div className="sticky top-0 z-10 border-b border-outline-variant/40 bg-surface/95 px-5 py-3 backdrop-blur">
+                <CardTitle className="text-base">Preview Produk</CardTitle>
+                <p className="text-xs text-on-surface-variant">Tampilan real-time, ikut section aktif.</p>
+              </div>
+              <div className="space-y-4 p-5 pt-4">
               <div ref={previewRefs.gambar}>
                 <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low">
                   {images[0] ? (
@@ -977,6 +978,7 @@ export default function NewProductPage() {
                 ) : (
                   <p className="text-xs text-on-surface-variant/60">Belum ada tag/pengaturan tambahan.</p>
                 )}
+              </div>
               </div>
             </CardContent>
           </Card>
