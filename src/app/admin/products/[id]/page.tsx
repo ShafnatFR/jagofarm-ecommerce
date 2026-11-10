@@ -385,7 +385,7 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         )}
 
         <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="space-y-6 lg:col-span-2">
+          <div className="min-w-0 space-y-6 lg:col-span-2">
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
               <Card>
                 <CardHeader><CardTitle className="text-lg">Gambar Produk</CardTitle></CardHeader>
@@ -544,14 +544,14 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
 
-          <aside className="space-y-6 lg:sticky lg:top-20 lg:self-start">
+          <aside className="min-w-0 space-y-6 lg:sticky lg:top-20 lg:self-start">
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">Payload Produk</CardTitle>
                 <p className="text-xs text-on-surface-variant">Data real-time (payload simpan), auto-update.</p>
               </CardHeader>
               <CardContent className="pt-0">
-                <pre className="max-h-[55vh] overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 font-mono text-[11px] leading-5 text-on-surface whitespace-pre">{JSON.stringify(previewPayload, null, 2)}</pre>
+                <pre className="max-h-[55vh] w-full overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 font-mono text-[11px] leading-5 text-on-surface whitespace-pre">{JSON.stringify(previewPayload, null, 2)}</pre>
               </CardContent>
             </Card>
           </aside>

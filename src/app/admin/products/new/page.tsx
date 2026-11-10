@@ -631,7 +631,7 @@ export default function NewProductPage() {
       )}
 
       <form id="product-form" onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <motion.div id="gambar" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
             <Card>
               <CardHeader><CardTitle className="text-lg">Gambar Produk</CardTitle></CardHeader>
@@ -876,14 +876,14 @@ export default function NewProductPage() {
           {error && <p aria-live="assertive" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive xl:hidden">{error}</p>}
         </div>
 
-        <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
+        <aside className="min-w-0 space-y-4 xl:sticky xl:top-20 xl:self-start">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Payload Produk</CardTitle>
               <p className="text-xs text-on-surface-variant">Data real-time (payload simpan), auto-update.</p>
             </CardHeader>
             <CardContent className="pt-0">
-              <pre className="max-h-[55vh] overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 font-mono text-[11px] leading-5 text-on-surface whitespace-pre">{JSON.stringify(previewPayload, null, 2)}</pre>
+              <pre className="max-h-[55vh] w-full overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 font-mono text-[11px] leading-5 text-on-surface whitespace-pre">{JSON.stringify(previewPayload, null, 2)}</pre>
             </CardContent>
           </Card>
         </aside>
