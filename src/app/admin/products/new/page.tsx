@@ -879,11 +879,54 @@ export default function NewProductPage() {
         <aside className="min-w-0 space-y-4 xl:sticky xl:top-20 xl:self-start">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Payload Produk</CardTitle>
-              <p className="text-xs text-on-surface-variant">Data real-time (payload simpan), auto-update.</p>
+              <CardTitle className="text-base">Preview Produk</CardTitle>
+              <p className="text-xs text-on-surface-variant">Tampilan real-time seperti detail produk.</p>
             </CardHeader>
-            <CardContent className="pt-0">
-              <pre className="max-h-[55vh] w-full overflow-auto rounded-lg border border-outline-variant/40 bg-surface-container-low p-3 font-mono text-[11px] leading-5 text-on-surface whitespace-pre">{JSON.stringify(previewPayload, null, 2)}</pre>
+            <CardContent className="space-y-4 pt-0">
+              <div className="aspect-square overflow-hidden rounded-xl border border-outline-variant/60 bg-surface-container-low">
+                {images[0] ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={images[0]} alt="Preview produk" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-on-surface-variant">
+                    <Icon name="image" size={32} />
+                    <span className="text-xs">Belum ada foto</span>
+                  </div>
+                )}
+              </div>
+              {images.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {images.slice(1, 5).map((url, i) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={i} src={url} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-outline-variant/60 object-cover" />
+                  ))}
+                  {images.length > 5 && <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-outline-variant/60 bg-surface-container-low text-xs text-on-surface-variant">+{images.length - 5}</span>}
+                </div>
+              )}
+              <div>
+                {form.featured && <span className="mb-2 inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">Unggulan</span>}
+                <p className="text-base font-semibold leading-snug text-on-surface">{form.name || "Nama produk"}</p>
+                <p className="mt-1 text-lg font-bold text-primary">{pricePreview || "Rp0"}</p>
+                <p className="mt-1 text-xs text-on-surface-variant">SKU: {form.sku || "-"} · Stok: {hasVariants ? `${combinations.length} varian` : (form.stock || "-")}</p>
+              </div>
+              {form.shortDescription ? (
+                <p className="rounded-lg bg-surface-container-low p-3 text-sm text-on-surface-variant whitespace-pre-line">{form.shortDescription}</p>
+              ) : null}
+              {form.description ? (
+                <div>
+                  <p className="mb-1 text-xs font-medium text-on-surface">Deskripsi</p>
+                  <div className="max-h-48 overflow-y-auto rounded-lg border border-outline-variant/40 p-3 text-sm leading-relaxed text-on-surface-variant whitespace-pre-line">{form.description}</div>
+                </div>
+              ) : null}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg bg-surface-container-low p-2"><span className="block text-on-surface-variant/70">Berat</span><span className="font-medium text-on-surface">{form.weight ? `${form.weight} g` : "-"}</span></div>
+                <div className="rounded-lg bg-surface-container-low p-2"><span className="block text-on-surface-variant/70">Dimensi</span><span className="font-medium text-on-surface">{form.length || form.width || form.height ? `${form.length||"-"}×${form.width||"-"}×${form.height||"-"} cm` : "-"}</span></div>
+              </div>
+              {form.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {form.tags.map(tag => <span key={tag} className="rounded-full bg-surface-container px-2.5 py-0.5 text-xs text-on-surface-variant">{tag}</span>)}
+                </div>
+              )}
             </CardContent>
           </Card>
         </aside>
