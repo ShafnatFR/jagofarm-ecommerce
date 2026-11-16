@@ -48,3 +48,6 @@ build*.txt
 # Obsidian editor config (bukan bagian repo)
 .obsidian/
 .hermes/
+
+# local vault logs
+vault/
