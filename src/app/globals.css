@@ -1,12 +1,11 @@
 @import "tailwindcss";
 
-@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
-
+/* Google Fonts - loaded via next/font in layout.tsx instead */
 .font-cormorant {
-  font-family: "Cormorant Garamond", serif;
+  font-family: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
 }
 .font-manrope {
-  font-family: "Manrope", sans-serif;
+  font-family: var(--font-manrope), "Manrope", system-ui, sans-serif;
 }
 
 /* Dark mode berbasis kelas `.dark` pada <html> (Tailwind v4). */

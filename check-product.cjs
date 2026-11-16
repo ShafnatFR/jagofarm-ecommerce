@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { prisma } = require("./src/lib/prisma");
 (async () => {
   const id = "764da8d1-edff-4c51-883c-3759d27e5810";
