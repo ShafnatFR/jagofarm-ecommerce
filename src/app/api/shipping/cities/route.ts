@@ -42,9 +42,14 @@ export async function GET(request: NextRequest) {
     let cities = await getCities(provinceId, searchQuery);
 
     if (searchQuery) {
-      cities = cities.filter((city) =>
+      // Upstream sudah menyaring berdasarkan kata kunci (termasuk nama
+      // kecamatan). Filter tambahan hanya dipakai kalau ada hasil yang
+      // benar-benar cocok dengan nama kota — kalau tidak, pencarian
+      // "Dayeuhkolot" (nama kecamatan) akan selalu kosong.
+      const matched = cities.filter((city) =>
         city.city_name.toLowerCase().includes(searchQuery)
       );
+      if (matched.length > 0) cities = matched;
     }
 
     return NextResponse.json({

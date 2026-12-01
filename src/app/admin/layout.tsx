@@ -23,6 +23,7 @@ const sidebarLinks = [
   { href: "/admin/customers", label: "Pelanggan", icon: "people" },
   { href: "/admin/coupons", label: "Kupon", icon: "label" },
   { href: "/admin/reviews", label: "Ulasan", icon: "star" },
+  { href: "/admin/questions", label: "Tanya Jawab", icon: "help" },
   { href: "/admin/consultation", label: "Konsultasi", icon: "forum" },
   { href: "/admin/contact", label: "Pesan", icon: "mail" },
   { href: "/admin/reports", label: "Laporan", icon: "bar_chart" },
