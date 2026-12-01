@@ -27,7 +27,7 @@ test("formatPrice: nilai tak valid tidak menghasilkan 'RpNaN'", () => {
 
 test("generateOrderNumber: format JF-YYMMDD-XXXX & unik", () => {
   const n = generateOrderNumber();
-  assert.match(n, /^JF-\d{6}-[0-9A-F]{4}$/, `format salah: ${n}`);
+  assert.match(n, /^JF-\d{6}-[0-9A-F]{8}$/, `format salah: ${n}`);
 
   const set = new Set<string>();
   for (let i = 0; i < 100; i++) set.add(generateOrderNumber());

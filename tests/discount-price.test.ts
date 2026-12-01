@@ -41,14 +41,14 @@ test("getEffectivePrice mengembalikan harga dasar saat tidak ada diskon", () => 
   assert.equal(getEffectivePrice("100000"), 100000);
 });
 
-test("generateOrderNumber memakai format JF-YYMMDD-XXXX (hex kapital)", () => {
+test("generateOrderNumber memakai format JF-YYMMDD-XXXXXXXX (hex kapital)", () => {
   const now = new Date();
   const expectedPrefix = `JF-${String(now.getFullYear()).slice(-2)}${String(
     now.getMonth() + 1
   ).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
 
   const orderNumber = generateOrderNumber();
-  assert.match(orderNumber, /^JF-\d{6}-[0-9A-F]{4}$/);
+  assert.match(orderNumber, /^JF-\d{6}-[0-9A-F]{8}$/);
   assert.ok(orderNumber.startsWith(`${expectedPrefix}-`), `${orderNumber} harus berawalan ${expectedPrefix}-`);
 });
 

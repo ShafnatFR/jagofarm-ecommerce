@@ -22,7 +22,7 @@ test("formatDateTime: menyertakan jam WIB", () => {
 
 test("generateOrderNumber: format JF-YYMMDD-XXXX (tanggal WIB)", () => {
   const n = generateOrderNumber();
-  assert.match(n, /^JF-\d{6}-[0-9A-F]{4}$/);
+  assert.match(n, /^JF-\d{6}-[0-9A-F]{8}$/);
   // Bagian tanggal harus sama dengan tanggal WIB hari ini.
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: APP_TIME_ZONE,

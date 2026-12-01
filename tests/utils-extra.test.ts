@@ -24,9 +24,9 @@ describe("formatPriceDual", () => {
 });
 
 describe("generateOrderNumber", () => {
-  it("format JF-YYMMDD-XXXX dan unik", () => {
+  it("format JF-YYMMDD-XXXXXXXX dan unik", () => {
     const a = generateOrderNumber();
-    assert.match(a, /^JF-\d{6}-[A-Z0-9]{4}$/);
+    assert.match(a, /^JF-\d{6}-[A-Z0-9]{8}$/);
     const set = new Set(Array.from({ length: 100 }, () => generateOrderNumber()));
     assert.equal(set.size, 100);
   });

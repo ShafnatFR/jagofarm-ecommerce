@@ -108,7 +108,10 @@ export function generateOrderNumber(): string {
     day: "2-digit",
   }).formatToParts(new Date());
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  const rand = Math.random().toString(16).slice(2, 6).toUpperCase();
+  // 8 karakter hex (4,3 miliar kemungkinan per hari). Sebelumnya 4 karakter
+  // (65.536) — dengan 300 pesanan/hari peluang bentrok nomor pesanan sudah
+  // puluhan persen, dan bentrok = unique constraint gagal saat checkout.
+  const rand = globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
   return `JF-${get("year")}${get("month")}${get("day")}-${rand}`;
 }
 
