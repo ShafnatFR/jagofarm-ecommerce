@@ -27,6 +27,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    // Tanpa kredensial Google Sheets, sync tidak melakukan apa pun. Jangan
+    // balas 200 {"synced":0} — itu membuat admin mengira datanya sudah masuk.
+    if (
+      !process.env.GOOGLE_SHEETS_CLIENT_ID ||
+      !process.env.GOOGLE_SHEETS_CLIENT_SECRET ||
+      !process.env.GOOGLE_SHEETS_REFRESH_TOKEN ||
+      !process.env.GOOGLE_SHEETS_SPREADSHEET_ID
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Sinkron Google Sheets belum dikonfigurasi. Isi GOOGLE_SHEETS_CLIENT_ID, GOOGLE_SHEETS_CLIENT_SECRET, GOOGLE_SHEETS_REFRESH_TOKEN, dan GOOGLE_SHEETS_SPREADSHEET_ID.",
+        },
+        { status: 503 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const fromParam = searchParams.get("from");
     const toParam = searchParams.get("to");

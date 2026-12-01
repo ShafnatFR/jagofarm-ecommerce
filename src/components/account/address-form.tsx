@@ -1,27 +1,40 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+/**
+ * Form alamat (buat & ubah).
+ *
+ * Kota WAJIB dipilih dari daftar RajaOngkir, bukan diketik bebas: checkout
+ * mengirim `cityId` ke /api/shipping/cost dan /api/orders. Tanpa cityId server
+ * hanya bisa menebak dari nama kota, dan tebakan itu sering jatuh ke baris
+ * kecamatan sehingga ongkir salah atau pesanan gagal (503 dari RajaOngkir).
+ */
 type AddressFormValues = {
   label: string;
   recipientName: string;
   phone: string;
   detail: string;
   city: string;
+  cityId: string;
   district: string;
   province: string;
   postalCode: string;
   isDefault: boolean;
 };
 
+type CityOption = { id: string; name: string; type?: string; province?: string };
+
 type Props = {
   initialValues: Partial<AddressFormValues>;
   existingCount: number;
+  /** Diisi saat mengubah alamat; kosong = buat alamat baru. */
+  addressId?: string;
 };
 
-export function AddressForm({ initialValues, existingCount }: Props) {
+export function AddressForm({ initialValues, existingCount, addressId }: Props) {
   const router = useRouter();
   const [values, setValues] = useState<AddressFormValues>({
     label: initialValues.label ?? "Rumah",
@@ -29,19 +42,62 @@ export function AddressForm({ initialValues, existingCount }: Props) {
     phone: initialValues.phone ?? "",
     detail: initialValues.detail ?? "",
     city: initialValues.city ?? "",
+    cityId: initialValues.cityId ?? "",
     district: initialValues.district ?? "",
     province: initialValues.province ?? "",
     postalCode: initialValues.postalCode ?? "",
-    isDefault: existingCount === 0,
+    isDefault: initialValues.isDefault ?? existingCount === 0,
   });
+  const [cityQuery, setCityQuery] = useState(initialValues.city ?? "");
+  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const [cityLoading, setCityLoading] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
+
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [mapUrl, setMapUrl] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!cityOpen) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (!active) return;
+      setCityLoading(true);
+      try {
+        const params = new URLSearchParams({ q: cityQuery.trim() });
+        const response = await fetch(`/api/shipping/cities?${params.toString()}`, { cache: "no-store" });
+        const data = await response.json().catch(() => null);
+        if (!active) return;
+        const list: CityOption[] = Array.isArray(data?.cities) ? data.cities : [];
+        setCityOptions(list.slice(0, 10));
+      } catch {
+        if (active) setCityOptions([]);
+      } finally {
+        if (active) setCityLoading(false);
+      }
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [cityQuery, cityOpen]);
+
   function update<K extends keyof AddressFormValues>(key: K, value: AddressFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function pickCity(option: CityOption) {
+    setValues((current) => ({
+      ...current,
+      city: option.name,
+      cityId: String(option.id),
+      province: current.province || (option.province ?? ""),
+    }));
+    setCityQuery(option.name);
+    setCityOpen(false);
+    setCityOptions([]);
   }
 
   function useCurrentLocation() {
@@ -62,18 +118,23 @@ export function AddressForm({ initialValues, existingCount }: Props) {
           const data = await response.json();
           if (!response.ok) throw new Error(data.error || "Lokasi tidak dapat dibaca.");
 
+          const cityName = typeof data.city === "string" ? data.city : "";
           setValues((current) => ({
             ...current,
             label: current.label || "Rumah",
             // Hanya isi yang kosong dari API — jangan timpa ketikan manual.
             detail: data.detail || current.detail,
             district: data.district || current.district,
-            city: data.city || current.city,
+            city: current.city || cityName,
             province: data.province || current.province,
             postalCode: data.postalCode || current.postalCode,
           }));
+          if (cityName) {
+            setCityQuery(cityName);
+            setCityOpen(true);
+          }
           setMapUrl(`https://www.google.com/maps?q=${encodeURIComponent(`${coords.latitude},${coords.longitude}`)}&z=17&output=embed`);
-          setLocationMessage("Lokasi ditemukan. Periksa alamat sebelum menyimpan.");
+          setLocationMessage("Lokasi ditemukan. Pilih kota dari daftar agar ongkir bisa dihitung.");
         } catch (caught) {
           setLocationMessage("");
           setError(caught instanceof Error ? caught.message : "Gagal membaca alamat dari lokasi.");
@@ -92,13 +153,21 @@ export function AddressForm({ initialValues, existingCount }: Props) {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
     setError("");
+
+    if (!values.cityId) {
+      setError("Pilih kota/kabupaten dari daftar yang muncul saat Anda mengetik, supaya ongkos kirim bisa dihitung.");
+      setCityOpen(true);
+      return;
+    }
+
+    setSaving(true);
     try {
-      const response = await fetch("/api/user/addresses", {
-        method: "POST",
+      const payload = { ...values, districtId: "" };
+      const response = await fetch(addressId ? `/api/user/addresses/${addressId}` : "/api/user/addresses", {
+        method: addressId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -113,6 +182,7 @@ export function AddressForm({ initialValues, existingCount }: Props) {
         throw new Error(msg);
       }
       router.push("/account/addresses");
+      router.refresh();
     } catch (caught) {
       setSaving(false);
       setError(caught instanceof Error ? caught.message : "Alamat gagal disimpan.");
@@ -156,9 +226,49 @@ export function AddressForm({ initialValues, existingCount }: Props) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
+          <div className="relative">
             <label htmlFor="city" className="block text-sm font-medium mb-1">Kota/Kabupaten <span className="text-red-500">*</span></label>
-            <input type="text" id="city" value={values.city} onChange={(event) => update("city", event.target.value)} required className={inputClass} />
+            <input
+              type="text"
+              id="city"
+              value={cityQuery}
+              onChange={(event) => {
+                setCityQuery(event.target.value);
+                setCityOpen(true);
+                if (values.cityId) update("cityId", "");
+                update("city", event.target.value);
+              }}
+              onFocus={() => setCityOpen(true)}
+              onBlur={() => setTimeout(() => setCityOpen(false), 180)}
+              required
+              autoComplete="off"
+              placeholder="Ketik nama kota, lalu pilih dari daftar"
+              className={inputClass}
+            />
+            {values.cityId ? (
+              <p className="mt-1 text-xs text-green-700">Terhubung ke RajaOngkir (id {values.cityId})</p>
+            ) : (
+              <p className="mt-1 text-xs text-amber-700">Wajib pilih dari daftar — dipakai menghitung ongkir.</p>
+            )}
+            {cityOpen && (
+              <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-border bg-card shadow-lg">
+                {cityLoading && <li className="px-3 py-2 text-sm text-muted-foreground">Mencari...</li>}
+                {!cityLoading && cityOptions.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">Kota tidak ditemukan.</li>}
+                {!cityLoading && cityOptions.map((option) => (
+                  <li key={option.id}>
+                    <button
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => pickCity(option)}
+                      className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                    >
+                      {option.name}
+                      {option.province ? <span className="text-muted-foreground"> — {option.province}</span> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div>
             <label htmlFor="district" className="block text-sm font-medium mb-1">Kecamatan <span className="text-red-500">*</span></label>
@@ -196,7 +306,7 @@ export function AddressForm({ initialValues, existingCount }: Props) {
       </div>
 
       <div className="flex gap-4">
-        <button type="submit" disabled={saving || locating} className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium disabled:opacity-60">{saving ? "Menyimpan..." : "Simpan Alamat"}</button>
+        <button type="submit" disabled={saving || locating} className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors font-medium disabled:opacity-60">{saving ? "Menyimpan..." : addressId ? "Simpan Perubahan" : "Simpan Alamat"}</button>
         <Link href="/account/addresses" className="flex-1 px-4 py-2 text-center text-foreground hover:text-primary border border-border rounded-lg hover:bg-muted transition-colors font-medium">Batal</Link>
       </div>
     </form>

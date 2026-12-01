@@ -240,9 +240,17 @@ export async function POST(request: NextRequest) {
         requestedCouriers
       );
     } catch (error) {
+      // RajaOngkir membalas 404 "not found" ketika kurir yang diminta tidak
+      // melayani kota tujuan. Itu kesalahan input, bukan gangguan server:
+      // balas 400 dengan pesan yang bisa ditindaklanjuti, dan jangan bocorkan
+      // respons mentah provider ke klien.
+      const detail = error instanceof Error ? error.message : "";
+      const courierUnavailable = /404|not found/i.test(detail);
       throw new CheckoutError(
-        error instanceof Error ? `Gagal memvalidasi ongkir: ${error.message}` : "Gagal memvalidasi ongkir",
-        503
+        courierUnavailable
+          ? "Kurir yang dipilih tidak melayani kota tujuan ini. Silakan pilih kurir lain."
+          : "Gagal memvalidasi ongkos kirim. Coba lagi beberapa saat lagi.",
+        courierUnavailable ? 400 : 503
       );
     }
 
