@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
     create: { userId: user.id },
   });
 
-  const next = sanitizeNext(rawNext) || (user.role === "admin" ? "/admin" : "/account");
+  const next = sanitizeNext(rawNext) || (user.role === "admin" ? "/admin" : "/");
   const response = NextResponse.redirect(new URL(next, origin));
   response.cookies.set({
     name: "jf_session",
