@@ -93,3 +93,12 @@ Yang harus dilakukan manual (Google Cloud Console):
 1. Buat OAuth client ID tipe *Web application*.
 2. Authorized redirect URI: `https://e-commerce.jagofarm.dev/api/auth/google/callback` (tambahan opsional: `http://localhost:3000/api/auth/google/callback`).
 3. Isi `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` di `.env` VPS, lalu `docker compose -f compose.shop.yaml up -d --force-recreate` (env_file dibaca saat container dibuat; restart saja tidak cukup).
+## Google OAuth aktif (2026-12-09)
+
+Client OAuth lama (`124590988647-...`) sudah dihapus di Google (`deleted_client`). Diganti client baru dari Google Cloud Console:
+- `GOOGLE_CLIENT_ID` = `193854199234-0d61t98ha2ur06eqto01u3ovgmc75ck9.apps.googleusercontent.com` (project 193854199234).
+- Disimpan di VPS `/home/ubuntu/jagofarm-shop/.env` (backup `.env.bak-gclient-<ts>`) dan di `.env` lokal; nilai secret hanya ada di `.env` masing-masing + file JSON asli di `C:\Users\shafnats\Documents\Key\GoogleKey\JagoFarm\`.
+- Authorized redirect URI terdaftar: `https://e-commerce.jagofarm.dev/api/auth/google/callback` dan `http://localhost:3000/api/auth/google/callback`; JS origin `https://e-commerce.jagofarm.dev`, `http://localhost:3000`.
+- Container di-recreate (`docker compose -f compose.shop.yaml up -d --force-recreate`) karena `env_file` dibaca saat container dibuat.
+
+Bukti: `GET https://e-commerce.jagofarm.dev/api/auth/google` → 307 ke `accounts.google.com/o/oauth2/v2/auth` dengan client_id baru; Google membalas 302 ke `/v3/signin/identifier` (bukan `/signin/oauth/error`), artinya client hidup. Sisa uji manual: login satu akun Google sampai dapat cookie `jf_session` dan mendarat di `/account`.
