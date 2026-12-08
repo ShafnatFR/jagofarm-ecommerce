@@ -51,3 +51,8 @@ build*.txt
 
 # local vault logs
 vault/
+
+/public/uploads/
+
+# tautan undangan reset password (berisi token sekali pakai)
+docs/specs/de-supabase/invite-links.txt

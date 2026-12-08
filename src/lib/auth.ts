@@ -1,6 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { readSessionValue } from "@/lib/session";
 
 export type AuthUser = {
   id: string;
@@ -39,26 +40,6 @@ function isNextControlFlowError(error: unknown): boolean {
   return typeof digest === "string";
 }
 
-/**
- * Ambil user Supabase tanpa pernah melempar error.
- * Supabase bisa belum dikonfigurasi atau tidak terjangkau — dalam kasus itu
- * pemanggil cukup dianggap belum login (bukan 500).
- */
-async function fetchSupabaseUser() {
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getUser();
-    return data.user;
-  } catch (error) {
-    if (isNextControlFlowError(error)) throw error;
-    console.error(
-      "[auth] Supabase tidak dapat dihubungi atau belum dikonfigurasi:",
-      error instanceof Error ? error.message : error
-    );
-    return null;
-  }
-}
-
 /** Make sure the user has a cart (idempotent, never throws). */
 async function ensureCart(userId: string) {
   try {
@@ -73,66 +54,33 @@ async function ensureCart(userId: string) {
 }
 
 /**
- * Get current authenticated user from Supabase Auth,
- * synced to our users table.
+ * Get current authenticated user dari cookie `jf_session` (HMAC-SHA256),
+ * lalu muat baris users via Prisma. Tolak bila sessionVersion tidak cocok
+ * (sesi dibatalkan, mis. setelah reset password).
  *
- * - Supabase user without a Postgres row -> row + cart are created.
- * - Postgres row found by email but with a different id -> the existing row wins
- *   (never crash on the mismatch; a warning is logged instead).
+ * Tidak pernah melempar error ke pemanggil: cookie rusak / tidak ada / user
+ * tidak ditemukan → null (pemanggil dianggap belum login, bukan 500).
  */
 export async function getCurrentUser(): Promise<AuthUser | null> {
-  const authUser = await fetchSupabaseUser();
-  if (!authUser?.email) return null;
+  const cookieStore = await cookies();
+  const cookieValue = cookieStore.get("jf_session")?.value;
 
-  const email = authUser.email.toLowerCase();
+  const session = readSessionValue(cookieValue);
+  if (!session) return null;
 
-  // 1) Cocokkan lewat supabase_id (cara utama, tidak bergantung email).
-  let dbUser = await prisma.user.findUnique({
-    where: { supabaseId: authUser.id },
+  const dbUser = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: { id: true, email: true, name: true, image: true, role: true, sessionVersion: true },
+  }).catch((error) => {
+    if (isNextControlFlowError(error)) throw error;
+    console.error("[auth] prisma.user.findUnique gagal:", error instanceof Error ? error.message : error);
+    return null;
   });
 
-  // 2) Belum tertaut: cari baris lama berdasarkan email (mis. hasil seed),
-  //    lalu tautkan supabase_id-nya supaya request berikutnya tidak ambigu.
-  if (!dbUser) {
-    const byEmail = await prisma.user.findUnique({ where: { email } });
-    if (byEmail) {
-      dbUser = byEmail.supabaseId
-        ? byEmail
-        : await prisma.user.update({
-            where: { id: byEmail.id },
-            data: { supabaseId: authUser.id },
-          });
-      if (!byEmail.supabaseId) {
-        console.info(
-          `[auth] baris users lama untuk ${email} ditautkan ke Supabase user ${authUser.id} (role ${byEmail.role} dipertahankan).`
-        );
-      }
-    }
-  }
+  if (!dbUser) return null;
+  if (dbUser.sessionVersion !== session.version) return null;
 
-  if (!dbUser) {
-    const metadata = authUser.user_metadata ?? {};
-    try {
-      dbUser = await prisma.user.create({
-        data: {
-          id: authUser.id,
-          supabaseId: authUser.id,
-          email,
-          name: metadata.full_name || metadata.name || null,
-          image: metadata.avatar_url || metadata.picture || null,
-          role: "customer",
-        },
-      });
-    } catch (error) {
-      // Most likely a concurrent request created the row first (or a legacy row
-      // with the same email) — fall back to reading it instead of failing.
-      console.error("[auth] failed to create users row from Supabase user:", error);
-      dbUser = await prisma.user.findUnique({ where: { email } });
-      if (!dbUser) throw error;
-    }
-  }
-
-  await ensureCart(dbUser.id);
+  await ensureCart(dbUser.id).catch(() => null);
 
   return {
     id: dbUser.id,
@@ -192,7 +140,6 @@ export async function requireAdminWith2FA(): Promise<AuthUser> {
     select: { totpEnabled: true },
   });
   if (row?.totpEnabled) return user;
-  // Ada admin lain yang sudah aktif 2FA -> wajibkan.
   const enforced = await prisma.user.count({
     where: { role: "admin", totpEnabled: true },
   });

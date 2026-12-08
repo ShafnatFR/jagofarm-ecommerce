@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "res.cloudinary.com" },
-      { protocol: "https", hostname: "*.supabase.co" },
+      // *.supabase.co dihapus: unggahan kini disajikan lewat /api/uploads (lokal).
     ],
   },
   experimental: {

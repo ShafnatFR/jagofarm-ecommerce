@@ -1,0 +1,281 @@
+{
+  "prdId": "de-supabase",
+  "title": "Lepas Supabase, Full VPS (Auth Lokal + Storage Lokal)",
+  "repo": "ShafnatFR/jagofarm-ecommerce",
+  "repoPath": "C:\\Users\\shafnats\\Development\\jagofarm-ecommerce",
+  "environment": "VPS2 43.134.225.201 / container jagofarm-shop / DB jagofarm_shop di jagofarm-prod-database-1",
+  "status": "planned",
+  "createdAt": "2026-12-19",
+  "decisions": [
+    {
+      "id": "D-1",
+      "date": "2026-12-19",
+      "text": "Database shop dan dashboard IoT tetap DUA database terpisah (bukan satu DB, bukan schema shop di jagofarm).",
+      "reason": "DB jagofarm adalah jalur kritis IoT; prisma migrate shop tidak boleh bisa menjatuhkan dashboard."
+    },
+    {
+      "id": "D-2",
+      "date": "2026-12-19",
+      "text": "Auth lokal menulis hash scrypt format salt:hex (N=131072,r=8,p=1), sama dengan dashboard, dan tetap memverifikasi hash bcrypt lama.",
+      "reason": "2 user punya hash bcrypt $2b$12$; scrypt kompatibel dashboard sehingga penggabungan identitas kelak tidak perlu reset password massal."
+    },
+    {
+      "id": "D-3",
+      "date": "2026-12-19",
+      "text": "Login Google dihapus pada rilis ini.",
+      "reason": "OAuth hanya bisa jalan lewat Supabase/dashboard IdP; ditunda sampai ada permintaan."
+    },
+    {
+      "id": "D-4",
+      "date": "2026-12-19",
+      "text": "Storage unggahan memakai filesystem + named volume Docker, bukan S3/MinIO.",
+      "reason": "Hanya 3 gambar produk; MinIO menambah komponen tanpa manfaat sekarang."
+    },
+    {
+      "id": "D-5",
+      "date": "2026-12-19",
+      "text": "Akun superadmin e-commerce sudah aktif: superadmin@jagofarm.id (role admin, supabase_id 3806f831-f2ac-44b4-b2bd-fb6ea52f318b).",
+      "reason": "Dibutuhkan untuk menguji /admin setelah auth lokal terpasang."
+    }
+  ],
+  "orchestration": {
+    "agent": "api-9router-kilo-auto",
+    "rule": "Satu subagent per TASK, judul de-supabase/<TASK-ID>, klaim targetFiles, jalankan doneWhen sendiri dan tempel keluaran mentah, tidak boleh langkah di luar bagian Langkah, tidak commit, tidak menyentuh docs/specs/de-supabase/*.",
+    "wave1": ["TASK-002", "TASK-003"],
+    "waves": [
+      { "wave": "G-0", "tasks": ["TASK-001"], "mode": "sequential", "by": "coordinator" },
+      { "wave": "G-1", "tasks": ["TASK-002", "TASK-003"], "mode": "parallel" },
+      { "wave": "G-2", "tasks": ["TASK-004", "TASK-005"], "mode": "parallel" },
+      { "wave": "G-3", "tasks": ["TASK-006"], "mode": "sequential", "by": "coordinator" }
+    ],
+    "needsUserConfirmation": ["TASK-006"],
+    "notesFile": "docs/specs/de-supabase/notes.md",
+    "baselineFile": "docs/specs/de-supabase/baseline.md"
+  },
+  "qualityGate": {
+    "mode": "strict",
+    "passed": true,
+    "checks": [
+      "npm run build",
+      "npm run lint",
+      "npx tsc --noEmit",
+      "npx tsx --test tests/password.test.ts tests/session.test.ts tests/uploads.test.ts tests/password-reset.test.ts",
+      "grep -ri supabase src -> 0 hasil",
+      "docker compose ps -> Up",
+      "uji manual login/register/reset/upload di VPS"
+    ],
+    "issues": [
+      { "severity": "medium", "text": "Login Google hilang pada rilis ini." },
+      { "severity": "medium", "text": "Semua user ter-logout sekali saat rilis." },
+      { "severity": "medium", "text": "Storage bergantung filesystem satu VPS (tanpa replika); pindah ke MinIO bila > 5 GB." }
+    ],
+    "criticalOpen": 0,
+    "highOpen": 0,
+    "readiness": 8
+  },
+  "phases": [
+    {
+      "id": "PH-0",
+      "name": "Titik pulih",
+      "features": [
+        {
+          "id": "F-0.1",
+          "name": "Backup DB + env + baseline",
+          "assignedAgent": "api-9router-kilo-auto",
+          "tasks": [
+            {
+              "id": "TASK-001",
+              "title": "Backup & baseline",
+              "targetFiles": ["docs/specs/de-supabase/baseline.md"],
+              "dependsOn": [],
+              "doneWhen": [
+                "pg_dump -Fc jagofarm_shop tersimpan dan pg_restore -l menghasilkan >= 20 baris TOC",
+                ".env produksi tersalin ke /home/ubuntu/backup-env-shop-pra-desupabase.env (600) dan ke C:\\backup",
+                "baseline.md mencatat jumlah users/orders/product_images dan hasil npm run build"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PH-1",
+      "name": "Fondasi (auth + storage)",
+      "features": [
+        {
+          "id": "F-1.1",
+          "name": "Auth lokal",
+          "assignedAgent": "api-9router-kilo-auto",
+          "requirements": ["REQ-001", "REQ-002", "REQ-003", "REQ-004", "REQ-006"],
+          "tasks": [
+            {
+              "id": "TASK-002",
+              "title": "Auth core: sesi cookie HMAC + password scrypt/bcrypt",
+              "targetFiles": [
+                "src/lib/session.ts",
+                "src/lib/password.ts",
+                "src/lib/rate-limit.ts",
+                "src/lib/auth.ts",
+                "src/app/api/auth/login/route.ts",
+                "src/app/api/auth/logout/route.ts",
+                "src/app/api/auth/register/route.ts",
+                "prisma/schema.prisma",
+                "prisma/migrations",
+                "tests/password.test.ts",
+                "tests/session.test.ts"
+              ],
+              "dependsOn": ["TASK-001"],
+              "doneWhen": [
+                "npx tsc --noEmit exit 0",
+                "npx tsx --test tests/password.test.ts tests/session.test.ts lulus",
+                "POST /api/auth/login kredensial benar -> 200 + Set-Cookie jf_session",
+                "POST /api/auth/login password salah -> 401 pesan generik",
+                "6 percobaan login -> 429"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "F-1.2",
+          "name": "Storage lokal",
+          "assignedAgent": "api-9router-kilo-auto",
+          "requirements": ["REQ-007", "REQ-008"],
+          "tasks": [
+            {
+              "id": "TASK-003",
+              "title": "Upload ke volume Docker + route /api/uploads + migrasi 3 gambar",
+              "targetFiles": [
+                "src/lib/uploads.ts",
+                "src/app/api/uploads/[...path]/route.ts",
+                "src/app/api/admin/upload/route.ts",
+                "src/app/api/reviews/upload/route.ts",
+                "src/app/api/user/avatar/route.ts",
+                "scripts/migrate-supabase-images.ts",
+                "compose.shop.yaml",
+                "Dockerfile.shop",
+                "next.config.ts",
+                "tests/uploads.test.ts"
+              ],
+              "dependsOn": ["TASK-001"],
+              "doneWhen": [
+                "npx tsc --noEmit exit 0",
+                "npx tsx --test tests/uploads.test.ts lulus",
+                "path traversal ../../etc/passwd -> 400",
+                "scripts/migrate-supabase-images.ts -> 3 file dipindahkan, product_images.url semua /api/uploads/",
+                "GET /api/uploads/products/<file> -> 200 dengan ukuran byte sama dengan aslinya"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PH-2",
+      "name": "Akses user & UI",
+      "features": [
+        {
+          "id": "F-2.1",
+          "name": "Reset password + undangan user lama",
+          "assignedAgent": "api-9router-kilo-auto",
+          "requirements": ["REQ-005", "REQ-009"],
+          "tasks": [
+            {
+              "id": "TASK-004",
+              "title": "Token reset di password_resets + email Resend + 7 undangan",
+              "targetFiles": [
+                "src/app/api/auth/forgot-password/route.ts",
+                "src/app/api/auth/reset-password/route.ts",
+                "src/lib/auth-tokens.ts",
+                "src/lib/mailer-auth.ts",
+                "scripts/invite-users.ts",
+                "tests/password-reset.test.ts"
+              ],
+              "dependsOn": ["TASK-002"],
+              "doneWhen": [
+                "npx tsc --noEmit exit 0",
+                "npx tsx --test tests/password-reset.test.ts lulus",
+                "token dipakai 2x -> 410; token kedaluwarsa -> 400",
+                "scripts/invite-users.ts -> 7 tautan, password_resets bertambah 7",
+                "docs/specs/de-supabase/invite-links.txt ada tanpa string password"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "F-2.2",
+          "name": "UI & proxy tanpa Supabase",
+          "assignedAgent": "api-9router-kilo-auto",
+          "requirements": ["REQ-006", "REQ-010"],
+          "tasks": [
+            {
+              "id": "TASK-005",
+              "title": "Ganti klien Supabase di halaman/komponen + proxy sesi",
+              "targetFiles": [
+                "src/proxy.ts",
+                "src/app/(auth)/login/page.tsx",
+                "src/app/(auth)/register/page.tsx",
+                "src/app/reset-password/page.tsx",
+                "src/components/layout/navbar.tsx",
+                "src/components/layout/mobile-nav.tsx",
+                "src/components/account/profile-form.tsx",
+                "src/components/admin/image-uploader.tsx",
+                "src/app/(shop)/account/page.tsx",
+                "src/app/(shop)/account/security/page.tsx",
+                "src/app/(shop)/products/[slug]/product-detail-view.tsx"
+              ],
+              "dependsOn": ["TASK-002"],
+              "doneWhen": [
+                "grep -rn \"@/lib/supabase|@supabase/\" src -> 0 hasil",
+                "npm run lint exit 0",
+                "npm run build exit 0",
+                "login manual berhasil dan /admin terbuka untuk superadmin"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PH-3",
+      "name": "Bersih-bersih & rilis",
+      "features": [
+        {
+          "id": "F-3.1",
+          "name": "Lepas dependensi, deploy, verifikasi",
+          "assignedAgent": "api-9router-kilo-auto",
+          "requirements": ["REQ-010"],
+          "tasks": [
+            {
+              "id": "TASK-006",
+              "title": "Hapus @supabase/*, env baru, migrate deploy, build+up, verifikasi SM-1..SM-7",
+              "targetFiles": [
+                "package.json",
+                "package-lock.json",
+                ".env.example",
+                ".env.example",
+                "docs/specs/de-supabase/notes.md"
+              ],
+              "dependsOn": ["TASK-003", "TASK-004", "TASK-005"],
+              "needsUserConfirmation": true,
+              "doneWhen": [
+                "npm ls @supabase/ssr @supabase/supabase-js kosong",
+                "grep -ri supabase src -> 0 hasil",
+                "prisma migrate deploy sukses di produksi",
+                "docker compose ps -> Up dan volume jagofarm_shop_uploads terpasang",
+                "login superadmin, register, logout, reset password, unggah gambar terverifikasi",
+                "gambar tetap tersaji setelah docker restart jagofarm-shop",
+                "notes.md berisi hasil, jebakan, perintah rollback"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "openQuestions": [
+    { "id": "OQ-1", "text": "Proyek Supabase dihapus atau diarsipkan setelah rilis stabil?", "default": "arsip 30 hari" },
+    { "id": "OQ-2", "text": "Login Google dikembalikan lewat dashboard sebagai IdP?", "default": "tidak, sampai ada permintaan" },
+    { "id": "OQ-3", "text": "Ambang pindah ke MinIO bila uploads membesar?", "default": "5 GB" },
+    { "id": "OQ-4", "text": "Aktifkan 2FA admin bersamaan?", "default": "tidak, terpisah" }
+  ]
+}

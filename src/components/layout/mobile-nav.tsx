@@ -1,43 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 import { useCategories } from "@/hooks/use-categories";
-import { createClient } from "@/lib/supabase/client";
-import type { User } from "@supabase/supabase-js";
 
 interface MobileNavProps {
   open: boolean;
   onClose: () => void;
+  /** User dari server (layout); null = belum login. */
+  user: { name: string | null; email: string; role: string } | null;
 }
 
-export function MobileNav({ open, onClose }: MobileNavProps) {
+export function MobileNav({ open, onClose, user }: MobileNavProps) {
   const router = useRouter();
   const { categories, loading } = useCategories();
-  const [user, setUser] = useState<User | null>(null);
-
-  useEffect(() => {
-    const supabase = createClient();
-    let mounted = true;
-
-    void supabase.auth.getUser().then(({ data }) => {
-      if (mounted) setUser(data.user);
-    });
-
-    const { data: authSubscription } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (mounted) setUser(session?.user ?? null);
-      }
-    );
-
-    return () => {
-      mounted = false;
-      authSubscription.subscription.unsubscribe();
-    };
-  }, []);
 
   const accountLinks = user
     ? [
@@ -118,13 +96,11 @@ export function MobileNav({ open, onClose }: MobileNavProps) {
                   type="button"
                   onClick={() => void (async () => {
                     onClose();
-                    try {
-                      await fetch("/auth/signout", { method: "POST" });
-                    } catch {
-                      // diabaikan: cookie sesi tetap dibersihkan di sisi server saat berhasil
-                    }
-                    await createClient().auth.signOut().catch(() => {});
-                    router.replace("/login");
+                    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {
+                      /* diabaikan: cookie sesi tetap dibersihkan di server */
+                    });
+                    router.replace("/");
+                    router.refresh();
                   })()}
                   className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-secondary">
                   <Icon name="logout" size={18} className="text-muted-foreground" />

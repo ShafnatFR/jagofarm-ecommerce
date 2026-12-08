@@ -21,7 +21,7 @@ export interface ImageUploaderProps {
   max?: number;
   /** Nonaktifkan interaksi (mis. saat form sedang disimpan) */
   disabled?: boolean;
-  /** Sub-folder opsional di dalam bucket Supabase Storage */
+  /** Sub-folder opsional di dalam folder upload lokal */
   folder?: string;
   className?: string;
 }

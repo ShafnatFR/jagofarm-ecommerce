@@ -7,42 +7,25 @@ import { MobileNav } from "./mobile-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useSiteContent } from "@/hooks/use-site-content";
 import { useCartStore } from "@/lib/cart-store";
-import { createClient } from "@/lib/supabase/client";
-import type { User } from "@supabase/supabase-js";
 import type { SiteContent } from "@/lib/site-settings-shared";
 
 
-export function Navbar({ content }: { content?: SiteContent } = {}) {
+/** User dari server (layout) - tidak ada fetch auth di sisi client. */
+export type NavUser = { name: string | null; email: string; role: string };
+
+export function Navbar({
+  content,
+  user = null,
+}: { content?: SiteContent; user?: NavUser | null } = {}) {
   /* Teks navbar: prop server dulu, hook + default bila tidak ada. */
   const router = useRouter();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const cartCount = useCartStore((s) => s.totalItems());
   const fetchedContent = useSiteContent();
   const site = content ?? fetchedContent;
-
-  useEffect(() => {
-    const supabase = createClient();
-    let mounted = true;
-
-    void supabase.auth.getUser().then(({ data }) => {
-      if (mounted) setUser(data.user);
-    });
-
-    const { data: authSubscription } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (mounted) setUser(session?.user ?? null);
-      }
-    );
-
-    return () => {
-      mounted = false;
-      authSubscription.subscription.unsubscribe();
-    };
-  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -78,10 +61,10 @@ export function Navbar({ content }: { content?: SiteContent } = {}) {
   }
 
   async function handleSignOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    setUser(null);
-    router.replace("/login");
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {
+      /* jaringan gagal: cookie tetap dihapus di server saat request sampai */
+    });
+    router.replace("/");
     router.refresh();
   }
 
@@ -203,7 +186,7 @@ export function Navbar({ content }: { content?: SiteContent } = {}) {
         </div>
       </header>
       
-      <MobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      <MobileNav open={mobileOpen} onClose={() => setMobileOpen(false)} user={user} />
     </>
   );
 }

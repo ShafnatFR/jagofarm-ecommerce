@@ -12,7 +12,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ReviewForm } from "@/components/product/review-form";
 import { useToast } from "@/components/ui/use-toast";
 import { useCartStore } from "@/lib/cart-store";
-import { createClient } from "@/lib/supabase/client";
 import { SITE_CONFIG, FREE_SHIPPING_THRESHOLD } from "@/lib/constants";
 import { useSiteContent } from "@/hooks/use-site-content";
 import { useDualPrice } from "@/hooks/use-dual-price";
@@ -273,22 +272,15 @@ export default function ProductDetailPage({
     };
   }, [product?.id]);
 
-  /** Cek status login (Supabase) untuk mengatur form tanya — hanya perlu sekali. */
+  /** Cek status login untuk mengatur form tanya — cukup sekali saat halaman dimuat. */
   useEffect(() => {
-    const supabase = createClient();
-    let mounted = true;
-    void supabase.auth.getUser().then(({ data }) => {
-      if (mounted) setIsLoggedIn(Boolean(data.user));
-    });
-    const { data: authSubscription } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        if (mounted) setIsLoggedIn(Boolean(session?.user));
-      }
-    );
-    return () => {
-      mounted = false;
-      authSubscription.subscription.unsubscribe();
-    };
+    const controller = new AbortController();
+    fetch("/api/user/profile", { cache: "no-store", signal: controller.signal })
+      .then((response) => setIsLoggedIn(response.ok))
+      .catch(() => {
+        /* diabaikan: anggap belum login bila pemeriksaan sesi gagal */
+      });
+    return () => controller.abort();
   }, []);
 
   /** Kirim pertanyaan baru ke backend (perlu login). */

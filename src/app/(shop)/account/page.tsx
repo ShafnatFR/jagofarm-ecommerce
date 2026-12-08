@@ -335,13 +335,11 @@ export default function AccountPage() {
               type="button"
               onClick={() => void (async () => {
                 try {
-                  await fetch("/auth/signout", { method: "POST" });
+                  await fetch("/api/auth/logout", { method: "POST" });
                 } catch {
                   // diabaikan: cookie sesi tetap dibersihkan di sisi server saat berhasil
                 }
-                const supabase = (await import("@/lib/supabase/client")).createClient();
-                await supabase.auth.signOut().catch(() => {});
-                router.replace("/login");
+                router.replace("/");
               })()}
               className="flex w-full items-center justify-between p-3 rounded-xl hover:bg-error-container/20 text-on-surface-variant hover:text-error font-medium text-sm transition-all mt-1"
             >

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/use-toast";
 
 /** Panel 2FA TOTP — hanya tampil untuk akun admin. */
@@ -157,33 +156,18 @@ export default function SecurityPage() {
     }
     setLoading(true);
     try {
-      const supabase = createClient();
-
-      // (1) Verifikasi password saat ini lebih dulu — email diambil dari sesi aktif.
-      // Password baru TIDAK diubah sampai password saat ini terbukti benar.
-      const { data: userData } = await supabase.auth.getUser();
-      const email = userData?.user?.email;
-      if (!email) {
-        setFormError("Sesi login tidak ditemukan. Silakan masuk kembali.");
-        return;
-      }
-
-      const { error: verifyError } = await supabase.auth.signInWithPassword({
-        email,
-        password: currentPassword,
+      const response = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
       });
-      if (verifyError) {
-        if (verifyError.code === "email_not_confirmed" || /confirm/i.test(verifyError.message)) {
-          setFormError("Email belum dikonfirmasi. Cek inbox Anda dan coba lagi.");
-        } else {
-          setFormError("Password saat ini salah. Periksa kembali lalu coba lagi.");
-        }
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+
+      if (response.status === 401) {
+        setFormError("Sesi login Anda sudah berakhir. Silakan masuk kembali lalu coba lagi.");
         return;
       }
-
-      // (2) Setelah terverifikasi, baru ubah password.
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      if (error) throw error;
+      if (!response.ok) throw new Error(payload?.error ?? "Gagal mengubah password");
 
       toast({ title: "Password berhasil diubah" });
       setCurrentPassword("");

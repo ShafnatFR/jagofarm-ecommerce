@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 import { Icon } from "@/components/ui/icon";
 import { STORE_PROFILE_DEFAULT } from "@/lib/site-settings-shared";
 import { useSiteContent } from "@/hooks/use-site-content";
@@ -73,56 +72,26 @@ function LoginForm() {
     setLoading(true);
     setError("");
 
-    const supabase = createClient();
-    const { error: loginError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password }),
     });
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string; user?: { role?: string } }
+      | null;
 
-    if (loginError) {
-      if (loginError.code === "email_not_confirmed" || /confirm/i.test(loginError.message)) {
-        setError("Email belum dikonfirmasi. Silakan cek inbox Anda dan klik tautan konfirmasi terlebih dahulu.");
-      } else {
-        setError("Email atau password salah");
-      }
+    if (!response.ok) {
+      setError(payload?.error ?? "Email atau password salah");
       setLoading(false);
-    } else {
-      let destination = callbackUrl;
-      if (!rawDestination) {
-        for (let attempt = 0; attempt < 4; attempt += 1) {
-          try {
-            // Supabase may finish writing the SSR cookie just after signIn returns.
-            // Retry profile lookup before falling back to the home page.
-            await supabase.auth.getUser();
-            const profileResponse = await fetch("/api/user/profile", {
-              cache: "no-store",
-              credentials: "same-origin",
-            });
-            const profilePayload = await profileResponse.json().catch(() => null) as { user?: { role?: string } } | null;
-            if (profilePayload?.user?.role === "admin") {
-              destination = "/admin";
-              break;
-            }
-            if (profileResponse.ok) break;
-          } catch {
-            // Retry once more while the auth cookie propagates.
-          }
-          await new Promise((resolve) => window.setTimeout(resolve, 250));
-        }
-      }
-      // Hard navigation guarantees the new SSR session is used by /admin.
-      window.location.replace(destination);
+      return;
     }
-  };
 
-  const handleGoogleLogin = async () => {
-    const supabase = createClient();
-    await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${callbackUrl}`,
-      },
-    });
+    // Admin langsung ke panel; user biasa ke halaman tujuan atau beranda.
+    const destination =
+      !rawDestination && payload?.user?.role === "admin" ? "/admin" : callbackUrl;
+    // Hard navigation supaya cookie sesi baru langsung dipakai server.
+    window.location.replace(destination);
   };
 
   return (
@@ -236,28 +205,6 @@ function LoginForm() {
           )}
 
           <div className="space-y-4">
-            {/* Google Login */}
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              className="w-full flex items-center justify-center gap-3 px-4 py-2.5 border border-slate-300 rounded-xl bg-white hover:bg-slate-50 hover:border-slate-400 text-slate-700 text-sm font-semibold transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-primary"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
-                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335" />
-              </svg>
-              Masuk dengan Google
-            </button>
-
-            {/* Divider */}
-            <div className="relative flex items-center justify-center my-6">
-              <div className="border-t border-slate-200 w-full" />
-              <div className="bg-white px-3 text-xs uppercase tracking-wider text-slate-400 font-medium">atau masuk dengan email</div>
-              <div className="border-t border-slate-200 w-full" />
-            </div>
-
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

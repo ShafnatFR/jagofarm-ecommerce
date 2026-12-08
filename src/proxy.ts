@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/middleware";
 import { consumeAsync, getClientIp, resolveRule } from "@/lib/rate-limit";
+import { readSessionValue, createSessionValue, cookieName } from "@/lib/session";
+
+const REFRESH_THRESHOLD_SECONDS = 24 * 60 * 60; // 1 hari
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -35,12 +37,9 @@ export async function proxy(request: NextRequest) {
           }
         );
       }
-
-      const { response } = await withSession(request);
-      response.headers.set("X-RateLimit-Limit", String(result.limit));
-      response.headers.set("X-RateLimit-Remaining", String(result.remaining));
-      return response;
     }
+
+    return NextResponse.next({ request });
   }
 
   /*
@@ -59,19 +58,41 @@ export async function proxy(request: NextRequest) {
 }
 
 /**
- * Middleware tidak boleh menumbangkan seluruh situs: kalau refresh sesi gagal,
- * teruskan permintaan tanpa sesi baru.
+ * Pemeriksaan cookie jf_session (verifikasi ringan tanpa Supabase client).
+ * Refresh cookie bila TTL tersisa < 1 hari.
  */
 async function withSession(request: NextRequest) {
   try {
-    return await updateSession(request);
+    const cookie = request.cookies.get(cookieName());
+    const session = cookie ? readSessionValue(cookie.value) : null;
+    const response = NextResponse.next({ request });
+
+    if (session && needsRefresh(session)) {
+      const refreshed = createSessionValue(session.userId, session.version);
+      response.cookies.set({
+        name: cookieName(),
+        value: refreshed,
+        path: "/",
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60,
+      });
+    }
+
+    return { response, user: session ? { id: session.userId } : null };
   } catch (error) {
     console.error(
-      "[middleware] updateSession gagal:",
+      "[middleware] gagal:",
       error instanceof Error ? error.message : error
     );
     return { response: NextResponse.next({ request }), user: null };
   }
+}
+
+function needsRefresh(session: { expiresAt: number }): boolean {
+  const remaining = session.expiresAt - Math.floor(Date.now() / 1000);
+  return remaining < REFRESH_THRESHOLD_SECONDS;
 }
 
 /**

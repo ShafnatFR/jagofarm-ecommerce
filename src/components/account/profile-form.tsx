@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -60,13 +59,6 @@ function errorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-/** true kalau pesan error Supabase menunjukkan sesi/JWT sudah tidak berlaku. */
-function isSessionError(error: { message?: string; status?: number }): boolean {
-  if (error.status === 401) return true;
-  const message = error.message ?? "";
-  return /session|jwt|refresh token|expired/i.test(message);
-}
-
 export function ProfileForm() {
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,6 +75,7 @@ export function ProfileForm() {
   } | null>(null);
 
   // Ganti password
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
@@ -237,16 +230,17 @@ export function ProfileForm() {
     setSavingPassword(true);
     setPasswordMessage(null);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.updateUser({ password });
+      const response = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword: password }),
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
 
-      if (error) {
-        const message = isSessionError(error)
-          ? SESSION_EXPIRED_MESSAGE
-          : error.message || "Gagal memperbarui password.";
-        throw new Error(message);
-      }
+      if (response.status === 401) throw new Error(SESSION_EXPIRED_MESSAGE);
+      if (!response.ok) throw new Error(payload?.error ?? "Gagal memperbarui password.");
 
+      setCurrentPassword("");
       setPassword("");
       setConfirmPassword("");
       setPasswordMessage({
@@ -406,6 +400,17 @@ export function ProfileForm() {
                 langsung berlaku untuk login berikutnya.
               </span>
             </div>
+
+            <Input
+              id="current-password"
+              label="Password Saat Ini"
+              type="password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              placeholder="Password yang sedang dipakai"
+              autoComplete="current-password"
+              required
+            />
 
             <Input
               id="new-password"

@@ -1,16 +1,15 @@
 /**
  * Rate limiter in-memory (sliding window) untuk route /api/*.
  *
- * Dipakai dari `src/proxy.ts` (konvensi proxy Next.js, dulu `middleware.ts`),
- * jadi modul ini hanya boleh memakai API Web (tidak ada `fs`/`crypto` Node,
- * tidak ada Prisma).
+ * Dipakai dari `src/proxy.ts`, jadi modul ini hanya boleh memakai API Web
+ * (tidak ada `fs`/`crypto` Node, tidak ada Prisma).
  *
  * Batasan yang perlu diketahui:
  * - State hidup per instance Edge: pada deployment multi-instance, limit efektif
  *   menjadi limit x jumlah instance. Untuk limit ketat lintas instance, ganti
  *   penyimpanannya ke Redis/Upstash dengan antarmuka yang sama.
  * - Tidak ada jaminan urutan atomik, tapi cukup untuk membendung brute force
- *   dan scraping ringan sesuai tabel di dokumen API Design.
+ *   dan scraping ringan.
  */
 
 export interface RateLimitRule {
@@ -44,7 +43,6 @@ function prune(now: number, maxWindowMs: number) {
     const last = bucket.hits[bucket.hits.length - 1] ?? 0;
     if (now - last > maxWindowMs) buckets.delete(key);
   }
-  // Kalau masih penuh, buang yang paling tua (Map menjaga urutan insert).
   if (buckets.size > MAX_BUCKETS) {
     const overflow = buckets.size - MAX_BUCKETS;
     let removed = 0;
@@ -55,25 +53,17 @@ function prune(now: number, maxWindowMs: number) {
   }
 }
 
-/**
- * Aturan per pola path. Urutan penting: pola pertama yang cocok dipakai.
- * Angka mengikuti tabel Rate Limiting di Architecture/API Design.md.
- */
+/** Aturan per pola path. Urutan penting: pola pertama yang cocok dipakai. */
 export const RATE_LIMIT_RULES: Array<{ pattern: RegExp; rule: RateLimitRule }> = [
   { pattern: /^\/api\/auth\/(register|forgot-password|reset-password)$/, rule: { limit: 5, windowMs: 60_000 } },
   { pattern: /^\/api\/contact$/, rule: { limit: 5, windowMs: 60_000 } },
-  // Tiket konsultasi tamu: pembuatan tiket dibatasi ketat (anti-spam),
-  // pembacaan/pengiriman pesan lebih longgar karena dipakai polling.
   { pattern: /^\/api\/consultation\/ticket$/, rule: { limit: 5, windowMs: 60_000 } },
   { pattern: /^\/api\/consultation\/ticket\//, rule: { limit: 120, windowMs: 60_000 } },
-  // Webhook: termasuk varian ber-provider (/api/payments/webhook/mayar).
   { pattern: /^\/api\/payments\/webhook(\/|$)/, rule: { limit: 100, windowMs: 60_000 } },
   { pattern: /^\/api\/admin\//, rule: { limit: 120, windowMs: 60_000 } },
   { pattern: /^\/api\/(cart|orders)\//, rule: { limit: 60, windowMs: 60_000 } },
   { pattern: /^\/api\/(cart|orders)$/, rule: { limit: 60, windowMs: 60_000 } },
   { pattern: /^\/api\/reviews$/, rule: { limit: 30, windowMs: 60_000 } },
-  // Catatan: pathname di middleware TIDAK pernah memuat query string, jadi
-  // alternasi `\?` sengaja tidak dipakai (dead code).
   { pattern: /^\/api\/products(\/|$)/, rule: { limit: 120, windowMs: 60_000 } },
   { pattern: /^\/api\//, rule: { limit: 120, windowMs: 60_000 } },
 ];
@@ -103,11 +93,6 @@ export function resolveRule(
  * Catat satu hit untuk `key` dan kembalikan status kuota.
  * `key` sebaiknya berisi identitas pemanggil (IP) + path agar tidak saling
  * memakan kuota antar endpoint.
- *
- * Mode Upstash (opsional): bila env UPSTASH_REDIS_REST_URL +
- * UPSTASH_REDIS_REST_TOKEN diisi, hit dicatat ke Redis lintas instance
- * (atomic INCR + EXPIRE via pipeline). Gagal Redis = fallback in-memory,
- * tidak pernah menggagalkan request.
  */
 export function consume(key: string, rule: RateLimitRule): RateLimitResult {
   const now = Date.now();
@@ -133,15 +118,7 @@ export function consume(key: string, rule: RateLimitRule): RateLimitResult {
   };
 }
 
-/**
- * Ambil IP klien untuk rate limiting.
- *
- * PENTING (keamanan): JANGAN pakai elemen KIRI `x-forwarded-for` — nilai kiri
- * adalah yang dikirim klien sendiri, jadi bisa dipalsukan (rate limit jadi
- * bisa dilewati). Header `x-real-ip` / `cf-connecting-ip` diset oleh platform
- * (Vercel/Cloudflare) dan tidak bisa di-set klien. Bila terpaksa memakai
- * `x-forwarded-for`, pakai elemen KANAN (ditambahkan oleh proxy terakhir).
- */
+/** Ambil IP klien untuk rate limiting. */
 export function getClientIp(headers: Headers): string {
   const real = headers.get("x-real-ip") || headers.get("cf-connecting-ip");
   if (real) return real.trim();
@@ -160,10 +137,7 @@ export function resetRateLimitBuckets() {
   buckets.clear();
 }
 
-/**
- * Varian async dengan backend Upstash bila dikonfigurasi.
- * Tanpa env Upstash = sama dengan consume() in-memory.
- */
+/** Varian async dengan backend Upstash bila dikonfigurasi. */
 export async function consumeAsync(key: string, rule: RateLimitRule): Promise<RateLimitResult> {
   const url = (process.env.UPSTASH_REDIS_REST_URL ?? "").trim();
   const token = (process.env.UPSTASH_REDIS_REST_TOKEN ?? "").trim();
@@ -192,4 +166,42 @@ export async function consumeAsync(key: string, rule: RateLimitRule): Promise<Ra
   } catch {
     return consume(key, rule);
   }
+}
+
+// ── Rate limiter auth login (TASK-002): fixed window per key ──
+
+interface LoginEntry {
+  count: number;
+  resetAt: number;
+}
+
+const loginStore = new Map<string, LoginEntry>();
+
+/**
+ * Catat satu hit untuk `key` (contoh: ip+email). Mengembalikan {allowed, retryAfterSec}.
+ * Bersihkan entri kedaluwarsa setiap pemanggilan.
+ */
+export function hit(key: string, limit = 5, windowMs = 15 * 60 * 1000): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+
+  for (const [k, entry] of loginStore) {
+    if (now >= entry.resetAt) loginStore.delete(k);
+  }
+
+  const entry = loginStore.get(key);
+  if (!entry || now >= entry.resetAt) {
+    loginStore.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+
+  entry.count++;
+  if (entry.count > limit) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+/** Hanya untuk test: kosongkan semua entri login. */
+export function resetRateLimitStore(): void {
+  loginStore.clear();
 }

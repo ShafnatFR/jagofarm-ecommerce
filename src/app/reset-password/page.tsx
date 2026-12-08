@@ -1,49 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 
-type Status = "loading" | "ready" | "invalid" | "done";
+type Status = "ready" | "invalid" | "done";
 
 export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#FAFBFB]" />}>
+      <ResetPasswordForm />
+    </Suspense>
+  );
+}
+
+function ResetPasswordForm() {
   const router = useRouter();
-  const [status, setStatus] = useState<Status>("loading");
+  const searchParams = useSearchParams();
+  // Token reset dibawa di query string link email: /reset-password?token=...
+  const token = searchParams.get("token") ?? "";
+  // Status awal diturunkan langsung dari URL (tanpa setState di effect) supaya
+  // tidak ada render berantai; hasil submit menimpanya lewat `outcome`.
+  const [outcome, setOutcome] = useState<"none" | "invalid" | "done">("none");
+  const status: Status = outcome === "none" ? (token ? "ready" : "invalid") : outcome;
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState(0);
-
-  useEffect(() => {
-    const supabase = createClient();
-    let active = true;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-    const check = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!active) return;
-      if (data.session) { setStatus("ready"); return; }
-      retryTimer = setTimeout(async () => {
-        const { data: retry } = await supabase.auth.getSession();
-        if (!active) return;
-        setStatus(retry.session ? "ready" : "invalid");
-      }, 1200);
-    };
-
-    void check();
-
-    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session && (event === "PASSWORD_RECOVERY" || event === "SIGNED_IN")) setStatus("ready");
-    });
-
-    return () => { active = false; if (retryTimer) clearTimeout(retryTimer); listener.subscription.unsubscribe(); };
-  }, []);
 
   useEffect(() => {
     if (status !== "done") return;
@@ -62,15 +50,27 @@ export default function ResetPasswordPage() {
     if (password !== confirmPassword) { setError("Konfirmasi password tidak cocok"); return; }
 
     setLoading(true);
-    const supabase = createClient();
-    const { error: updateError } = await supabase.auth.updateUser({ password });
+    const response = await fetch("/api/auth/reset-password", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token, password }),
+    });
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
 
-    if (updateError) { setError(updateError.message || "Gagal memperbarui password"); setLoading(false); return; }
+    if (response.status === 410) {
+      setOutcome("invalid");
+      setLoading(false);
+      return;
+    }
+    if (!response.ok) {
+      setError(payload?.error ?? "Gagal memperbarui password");
+      setLoading(false);
+      return;
+    }
 
-    setStatus("done");
+    setOutcome("done");
     setLoading(false);
     setCountdown(3);
-    try { await supabase.auth.signOut(); } catch { /* ignore */ }
   }
 
   return (
@@ -88,14 +88,6 @@ export default function ResetPasswordPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {status === "loading" && (
-            <div className="space-y-3">
-              <div className="h-4 w-2/3 bg-muted animate-pulse rounded" />
-              <div className="h-10 w-full bg-muted animate-pulse rounded" />
-              <div className="h-10 w-full bg-muted animate-pulse rounded" />
-            </div>
-          )}
-
           {status === "invalid" && (
             <div className="text-center space-y-4">
               <div className="flex justify-center"><Icon name="error" size={64} className="text-red-500" /></div>
