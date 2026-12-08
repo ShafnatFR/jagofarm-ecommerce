@@ -74,3 +74,22 @@ Catatan/terbuka:
 - 3 gambar produk lama masih URL `*.supabase.co` (REQ-008 `scripts/migrate-supabase-images.ts` belum dijalankan); upload baru sudah lokal.
 - Reset password butuh `RESEND_API_KEY` aktif; mailer gagal hanya di-log.
 - `git push` ke GitHub masih gagal dari mesin ini; repo remote tertinggal di `6d5a7e0`.
+
+## Google OAuth (login/daftar dengan Google) — 2026-12-08
+
+Kode selesai, terdeploy, tetapi **belum bisa dipakai**: Google membalas `Error 401: deleted_client` ("The OAuth client was deleted") untuk `GOOGLE_CLIENT_ID` yang ada di `.env`. Client OAuth lama sudah dihapus, jadi harus dibuat ulang di Google Cloud Console.
+
+Yang ditambahkan:
+- `src/lib/google-oauth.ts` — `googleConfig()`, `createState()`, `isStateValid()` (konstan waktu), `callbackUrl()`, `buildAuthUrl()`, `exchangeCode()` (token + userinfo), `profileFromUserinfo()` (menolak `email_verified !== true`), `sanitizeNext()` (hanya path internal).
+- `src/app/api/auth/google/route.ts` — GET, set cookie `jf_oauth_state` = `state|next` (10 menit), redirect ke accounts.google.com.
+- `src/app/api/auth/google/callback/route.ts` — verifikasi state, tukar code, login-atau-daftar per email (buat `cart` bila user baru), set cookie `jf_session`, redirect `/admin` (role admin) atau `/account`.
+- Tombol "Masuk dengan Google" di `/login` dan "Daftar dengan Google" di `/register`; `/login?error=google_*` dipetakan ke pesan Indonesia.
+- `tests/google-oauth.test.ts` (5 test).
+- Gate: `npx tsc --noEmit` 0, `npx eslint src tests scripts` 0, `npx tsx --test` 140 pass 0 fail, `npm run build` sukses.
+
+Verifikasi live: `GET /api/auth/google` → 307 ke accounts.google.com dengan `redirect_uri=https://e-commerce.jagofarm.dev/api/auth/google/callback` + cookie `jf_oauth_state`; callback dengan `?error=access_denied` → `/login?error=google_dibatalkan`; callback tanpa cookie → `/login?error=google_state_tidak_valid`.
+
+Yang harus dilakukan manual (Google Cloud Console):
+1. Buat OAuth client ID tipe *Web application*.
+2. Authorized redirect URI: `https://e-commerce.jagofarm.dev/api/auth/google/callback` (tambahan opsional: `http://localhost:3000/api/auth/google/callback`).
+3. Isi `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` di `.env` VPS, lalu `docker compose -f compose.shop.yaml up -d --force-recreate` (env_file dibaca saat container dibuat; restart saja tidak cukup).
