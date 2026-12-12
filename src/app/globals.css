@@ -432,7 +432,32 @@ input[type="number"] {
   border-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
-/* Material Symbols */
+/* Material Symbols — subset self-host (108 ikon, 15 KB) menggantikan font
+   variabel penuh 1,15 MB + stylesheet fonts.googleapis.com (render-blocking).
+   ponytail: ikon baru di luar daftar tidak akan tampil (tercetak sebagai teks).
+   Regenerate: ambil woff2 dari
+   https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=<nama,terurut,abjad>
+   lalu taruh di public/fonts/material-symbols-subset.woff2. */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("/fonts/material-symbols-subset.woff2") format("woff2");
+}
+
+/* Pengganti animasi framer-motion di jalur toko (admin tetap pakai framer-motion). */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-in { animation: fade-in 0.3s ease-out both; }
+.fade-up { animation: fade-up 0.3s ease-out both; }
+
 .material-symbols-outlined {
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
   line-height: 1;

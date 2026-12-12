@@ -114,10 +114,13 @@ export default function RootLayout({
             __html: `(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();`,
           }}
         />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- font ikon Material Symbols dimuat sekali di root layout (App Router), bukan per-halaman */}
+        {/* Font ikon Material Symbols self-host (subset 15 KB, lihat globals.css); preload agar ikon tidak kosong pada paint pertama. */}
         <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href="/fonts/material-symbols-subset.woff2"
+          crossOrigin="anonymous"
         />
       </head>
       <body className="bg-background text-on-surface selection:bg-secondary-fixed-dim selection:text-primary min-h-full flex flex-col">

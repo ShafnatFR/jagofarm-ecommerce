@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** productId non-uuid (mis. angka) → 400, bukan error validasi Prisma (500). */
+const isValidProductId = (v: unknown): v is string => typeof v === "string" && UUID_RE.test(v);
 
 export async function GET() {
   try {
@@ -50,7 +53,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { productId } = body;
 
-    if (!productId) {
+    if (!isValidProductId(productId)) {
       return NextResponse.json(
         { error: "productId is required" },
         { status: 400 }
@@ -100,7 +103,7 @@ export async function DELETE(request: NextRequest) {
     const body = await request.json();
     const { productId } = body;
 
-    if (!productId) {
+    if (!isValidProductId(productId)) {
       return NextResponse.json(
         { error: "productId is required" },
         { status: 400 }

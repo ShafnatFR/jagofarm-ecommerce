@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
 import { formatPrice } from "@/lib/utils";
 
 export interface HeroProduct {
@@ -47,14 +46,7 @@ export function HeroProductCarousel({ products, intervalMs = 4000 }: Props) {
 
   return (
     <div className="relative rounded-2xl overflow-hidden bg-surface-container-highest/20 border border-white/10">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={p.id}
-          initial={{ opacity: 0, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.96 }}
-          transition={{ duration: 0.5 }}
-        >
+      <div key={p.id} className="fade-in">
           <Link href={`/products/${p.slug}`} className="block relative aspect-[16/10] group">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -82,8 +74,7 @@ export function HeroProductCarousel({ products, intervalMs = 4000 }: Props) {
               </div>
             </div>
           </Link>
-        </motion.div>
-      </AnimatePresence>
+      </div>
 
       {/* Dots */}
       {total > 1 && (

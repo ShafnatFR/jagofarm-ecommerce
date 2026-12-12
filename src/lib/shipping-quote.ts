@@ -21,6 +21,12 @@ export interface LiveShippingOption {
   etd: string;
 }
 
+/**
+ * Kesalahan input pengiriman (kurir/layanan tidak ada di quote terbaru).
+ * Dibedakan dari error tak terduga supaya API bisa balas 400, bukan 500.
+ */
+export class ShippingOptionError extends Error {}
+
 const positive = (value: number | null | undefined): number =>
   Number.isFinite(value) && Number(value) > 0 ? Number(value) : 0;
 
@@ -70,8 +76,8 @@ export function validateSelectedShippingOption(
 ): LiveShippingOption {
   const normalizedCourier = courier.trim().toLowerCase();
   const normalizedService = service.trim().toLowerCase();
-  if (!normalizedCourier) throw new Error("Kurir pengiriman wajib dipilih");
-  if (!normalizedService) throw new Error("Layanan pengiriman wajib dipilih");
+  if (!normalizedCourier) throw new ShippingOptionError("Kurir pengiriman wajib dipilih");
+  if (!normalizedService) throw new ShippingOptionError("Layanan pengiriman wajib dipilih");
 
   const option = options.find(
     (candidate) =>
@@ -80,12 +86,12 @@ export function validateSelectedShippingOption(
   );
   if (!option) {
     if (!options.some((candidate) => candidate.courier.trim().toLowerCase() === normalizedCourier)) {
-      throw new Error("Kurir pengiriman tidak tersedia pada quote terbaru");
+      throw new ShippingOptionError("Kurir pengiriman tidak tersedia pada quote terbaru");
     }
-    throw new Error("Layanan pengiriman tidak tersedia pada quote terbaru");
+    throw new ShippingOptionError("Layanan pengiriman tidak tersedia pada quote terbaru");
   }
   if (!Number.isFinite(option.cost) || option.cost < 0) {
-    throw new Error("Biaya pengiriman dari provider tidak valid");
+    throw new ShippingOptionError("Biaya pengiriman dari provider tidak valid");
   }
   return option;
 }

@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { Icon } from "@/components/ui/icon";
-import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useDualPrice } from "@/hooks/use-dual-price";
 import { Button } from "@/components/ui/button";
@@ -152,11 +151,9 @@ export function ProductCard({
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay: index * 0.05 }}
-      className="group relative overflow-hidden rounded-2xl border border-outline-variant bg-surface transition-all duration-300 hover:shadow-lg hover:border-primary/40"
+    <div
+      style={{ animationDelay: `${index * 50}ms` }}
+      className="fade-up group relative overflow-hidden rounded-2xl border border-outline-variant bg-surface transition-all duration-300 hover:shadow-lg hover:border-primary/40"
     >
       {/* Image */}
       <Link href={`/products/${product.slug}`} className="block overflow-hidden">
@@ -274,6 +271,6 @@ export function ProductCard({
           )}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

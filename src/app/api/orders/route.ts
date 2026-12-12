@@ -12,7 +12,7 @@ import { checkoutSchema } from "@/lib/validators";
 import { getShippingOptions, normalizeCouriers } from "@/lib/shipping";
 import { INSURANCE_FEE } from "@/lib/constants";
 import { getShippingSettings } from "@/lib/site-settings";
-import { calculateChargeableWeight, validateSelectedShippingOption } from "@/lib/shipping-quote";
+import { calculateChargeableWeight, validateSelectedShippingOption, ShippingOptionError } from "@/lib/shipping-quote";
 
 /** Error bisnis checkout (dibedakan dari error tak terduga -> 500). */
 class CheckoutError extends Error {
@@ -522,6 +522,11 @@ export async function POST(request: NextRequest) {
         { error: error.message },
         { status: error.status }
       );
+    }
+
+    // Opsi kurir/layanan tidak ada di quote terbaru = input user salah → 400.
+    if (error instanceof ShippingOptionError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
     console.error("Checkout error:", error);

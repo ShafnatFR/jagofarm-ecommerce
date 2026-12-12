@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/icon";
-import { motion } from "framer-motion";
 import { cn, formatDate, formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -491,11 +490,9 @@ export default function ProductDetailPage({
           {/* ======== LEFT COLUMN: GALLERY (5 cols) ======== */}
           <div className="lg:col-span-5 space-y-4">
             {/* Main image */}
-            <motion.div
+            <div
               key={selectedImage}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="relative bg-surface-container-lowest border border-outline-variant/70 rounded-3xl p-3 shadow-sm overflow-hidden group"
+              className="fade-in relative bg-surface-container-lowest border border-outline-variant/70 rounded-3xl p-3 shadow-sm overflow-hidden group"
             >
               <div className="relative aspect-square w-full rounded-2xl overflow-hidden bg-secondary">
                 <Image
@@ -521,7 +518,7 @@ export default function ProductDetailPage({
                   <Icon name="zoom_in" size={18} />
                 </button>
               </div>
-            </motion.div>
+            </div>
 
             {/* Thumbnails */}
             {images.length > 1 && (
@@ -1409,10 +1406,8 @@ export default function ProductDetailPage({
 
         {/* ---------- LIGHTBOX / IMAGE VIEWER ---------- */}
         {lightboxOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          <div
+            className="fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
             onClick={() => setLightboxOpen(false)}
             role="dialog"
             aria-modal="true"
@@ -1470,7 +1465,7 @@ export default function ProductDetailPage({
                 {selectedImage + 1} / {images.length}
               </span>
             )}
-          </motion.div>
+          </div>
         )}
       </main>
     </div>
