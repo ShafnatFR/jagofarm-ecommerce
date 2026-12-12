@@ -432,7 +432,7 @@ input[type="number"] {
   border-color: color-mix(in srgb, var(--color-primary) 28%, transparent);
 }
 
-/* Material Symbols — subset self-host (108 ikon, 15 KB) menggantikan font
+/* Material Symbols — subset self-host (131 ikon, 19 KB) menggantikan font
    variabel penuh 1,15 MB + stylesheet fonts.googleapis.com (render-blocking).
    ponytail: ikon baru di luar daftar tidak akan tampil (tercetak sebagai teks).
    Regenerate: ambil woff2 dari
