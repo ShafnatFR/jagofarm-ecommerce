@@ -187,10 +187,35 @@
 }
 
 body {
-  background: radial-gradient(circle at 8% 4%, rgba(201, 220, 148, 0.17), transparent 28rem), var(--color-background);
+  background-color: var(--color-background);
   color: var(--color-on-surface);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Cahaya dekoratif dipaku ke viewport. Dulu gradient ini menjadi background body
+   sehingga tingginya ikut panjang dokumen: di halaman panjang ia berhenti di
+   suatu titik dan menyisakan sambungan warna yang tampak seperti "putus".
+   position: fixed membuat areanya selalu seukuran layar, jadi tidak ada seam. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Radius ditulis eksplisit (`circle 28rem`) dan background-size TIDAK dipakai.
+     Penyebab garis "putus" sebelumnya: background-size 28rem memotong kotak
+     gradien, sedangkan ukuran default `circle` = farthest-corner (lebih besar
+     dari kotak) sehingga alpha belum 0 di tepi kotak -> potongan keras yang
+     terlihat sebagai sambungan warna. Dengan radius eksplisit, stop 100%
+     (transparan) jatuh tepat di radius itu dan sisa area memakai warna terakhir. */
+  background-image: radial-gradient(circle 28rem at 8% 4%,
+    rgba(201, 220, 148, 0.17) 0,
+    rgba(201, 220, 148, 0.135) 16%,
+    rgba(201, 220, 148, 0.088) 34%,
+    rgba(201, 220, 148, 0.046) 52%,
+    rgba(201, 220, 148, 0.018) 72%,
+    rgba(201, 220, 148, 0) 100%);
 }
 
 /* ── Mode gelap (Induk JagoFarm) ──────────────────────────────────────────
@@ -309,8 +334,14 @@ body {
   --color-forest: #93c46d; /* 8.3:1 */
 }
 
-.dark body {
-  background: radial-gradient(circle at 8% 4%, rgba(119, 157, 96, 0.12), transparent 32rem), var(--color-background);
+.dark body::before {
+  background-image: radial-gradient(circle 32rem at 8% 4%,
+    rgba(119, 157, 96, 0.12) 0,
+    rgba(119, 157, 96, 0.095) 16%,
+    rgba(119, 157, 96, 0.062) 34%,
+    rgba(119, 157, 96, 0.032) 52%,
+    rgba(119, 157, 96, 0.012) 72%,
+    rgba(119, 157, 96, 0) 100%);
 }
 
 /* Penyesuaian kelas Tailwind literal agar tidak menyilaukan di mode gelap */
