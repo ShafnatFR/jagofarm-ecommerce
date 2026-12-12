@@ -102,3 +102,18 @@ Client OAuth lama (`124590988647-...`) sudah dihapus di Google (`deleted_client`
 - Container di-recreate (`docker compose -f compose.shop.yaml up -d --force-recreate`) karena `env_file` dibaca saat container dibuat.
 
 Bukti: `GET https://e-commerce.jagofarm.dev/api/auth/google` → 307 ke `accounts.google.com/o/oauth2/v2/auth` dengan client_id baru; Google membalas 302 ke `/v3/signin/identifier` (bukan `/signin/oauth/error`), artinya client hidup. Sisa uji manual: login satu akun Google sampai dapat cookie `jf_session` dan mendarat di `/account`.
+
+## Pembersihan data produksi (2026-12-13)
+
+Tujuan: buang data dummy, sisakan katalog resmi.
+
+Skema TIDAK bisa dibangun dari `prisma/migrations` (hanya 13 migrasi; migrasi pertama `20261007220000_shipping_marketplace_standard` meng-`ALTER` tabel `products` yang tidak pernah dibuat). `prisma migrate reset` karena itu menghapus schema lalu gagal (`42P01 relation "products" does not exist`) dan membuat situs down. **Jangan ulangi**: skema harus dipulihkan dari dump.
+
+Prosedur yang dipakai:
+1. Pulihkan skema: `docker exec -i jagofarm-prod-database-1 pg_restore -U pilot -d jagofarm_shop --no-owner --no-acl < /home/ubuntu/backup-shop-dummy-202612130216.dump` (30 tabel).
+2. Kosongkan data tanpa menyentuh `_prisma_migrations`: DO block yang meng-`truncate table public.%I cascade` untuk semua `pg_tables` schema public kecuali `_prisma_migrations`.
+3. Seed katalog resmi: `docker compose -f compose.shop.yaml run --rm --no-deps shop npx tsx prisma/seed.ts` → 32 kategori, 35 produk, 32 varian, 78 gambar.
+4. Kosongkan volume upload lama: `docker run --rm -v jagofarm-shop_jagofarm_shop_uploads:/u alpine sh -c 'rm -rf /u/*'`.
+5. Insert superadmin dengan hash scrypt (`node -e` + `crypto.scryptSync`, N=131072 R=8 P=1 keylen 64, format `saltHex:keyHex`).
+
+Hasil: `users=3` (`admin@jagofarm.id` bcrypt `admin123`, `customer@test.com` bcrypt `customer123`, `superadmin@jagofarm.id` scrypt), `products=35`, `categories=32`, `product_variants=32`, `product_images=78` (semua `/placeholder-product.png`, tidak ada lagi URL Supabase), `orders=0`, `carts=1`. Live `/` 200, `/products` 200, `/login` 200; `POST /api/auth/login` superadmin → 200 + cookie `jf_session`.
